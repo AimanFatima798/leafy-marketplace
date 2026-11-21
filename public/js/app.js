@@ -181,55 +181,6 @@ function setSubmitting(form, submitting) {
   });
 }
 
-function updateCheckoutPaymentUI(form) {
-  const method = form.elements.paymentMethod?.value;
-  const cardSelected = method === 'card';
-  const cardAvailable = form.dataset.cardAvailable === 'true';
-  const cardPanel = form.querySelector('[data-card-panel]');
-  const submitButton = form.querySelector('[data-checkout-submit]');
-
-  if (cardPanel) cardPanel.hidden = !cardSelected;
-  form.querySelectorAll('[data-payment-choice]').forEach((choice) => {
-    choice.classList.toggle(
-      'payment-choice-selected',
-      choice.querySelector('input')?.checked === true,
-    );
-  });
-  if (submitButton) {
-    submitButton.textContent = cardSelected
-      ? cardAvailable
-        ? 'Pay Now Securely'
-        : 'Card Payment Unavailable'
-      : 'Place Order';
-    submitButton.disabled = cardSelected && !cardAvailable;
-  }
-}
-
-function submitHostedCheckout(checkout) {
-  const allowedUrls = new Set([
-    'https://ipguat.apps.net.pk/Ecommerce/api/Transaction/PostTransaction',
-    'https://ipg1.apps.net.pk/Ecommerce/api/Transaction/PostTransaction',
-  ]);
-  const checkoutUrl = new URL(checkout?.url ?? '');
-  if (!allowedUrls.has(checkoutUrl.toString())) {
-    throw new Error('The secure payment destination was not recognized.');
-  }
-  const form = document.createElement('form');
-  form.method = 'POST';
-  form.action = checkoutUrl.toString();
-  form.hidden = true;
-  for (const [name, value] of Object.entries(checkout.fields ?? {})) {
-    if (!/^[A-Z0-9_]{1,64}$/.test(name) || typeof value !== 'string') continue;
-    const input = document.createElement('input');
-    input.type = 'hidden';
-    input.name = name;
-    input.value = value;
-    form.append(input);
-  }
-  document.body.append(form);
-  form.submit();
-}
-
 async function handleForm(event) {
   const form = event.target.closest('form[data-form]');
   if (!form) return;
@@ -298,16 +249,8 @@ async function handleForm(event) {
         toast('Cart updated.');
         return render();
       case 'checkout': {
-        if (!['cod', 'card'].includes(values.paymentMethod)) {
-          throw new Error(
-            'Choose Cash on Delivery or Credit/Debit Card. Refresh the page if an old payment option is still visible.',
-          );
-        }
-        if (values.paymentMethod === 'card' && form.dataset.cardAvailable !== 'true') {
-          throw new Error(
-            'Card payment requires active PayFast merchant credentials. Choose Cash on Delivery or ask the administrator to complete PayFast setup.',
-          );
-        }
+        if (values.paymentMethod !== 'cod')
+          throw new Error('Cash on Delivery is the only available payment method.');
         const { data } = await api('/orders', {
           method: 'POST',
           body: {
@@ -320,14 +263,9 @@ async function handleForm(event) {
               region: values.region,
               postalCode: values.postalCode,
             },
-            paymentMethod: values.paymentMethod,
+            paymentMethod: 'cod',
           },
         });
-        if (data.payment) {
-          toast(`Order ${data.orderNumber} saved. Opening secure PayFast checkout.`);
-          submitHostedCheckout(data.payment);
-          return;
-        }
         toast(`Order ${data.orderNumber} placed with cash on delivery.`);
         return navigate(`/customer/orders/${data.id}`, true);
       }
@@ -453,18 +391,9 @@ async function handleForm(event) {
         break;
     }
   } catch (error) {
-    if (
-      form.dataset.form === 'checkout' &&
-      error.code === 'PAYMENT_GATEWAY_UNAVAILABLE' &&
-      error.details?.orderId
-    ) {
-      toast(error.message, 'error');
-      return navigate(`/customer/orders/${error.details.orderId}`, true);
-    }
     feedback(form, formError(error));
   } finally {
     setSubmitting(form, false);
-    if (form.dataset.form === 'checkout') updateCheckoutPaymentUI(form);
   }
 }
 
@@ -506,14 +435,6 @@ async function handleAction(event) {
       await api(`/orders/${button.dataset.orderId}/cancel`, { method: 'POST' });
       toast('Order cancelled.');
       return render();
-    }
-    if (action === 'retry-payment') {
-      const { data } = await api(`/orders/${button.dataset.orderId}/payment`, {
-        method: 'POST',
-      });
-      toast('Opening secure PayFast checkout.');
-      submitHostedCheckout(data.payment);
-      return;
     }
     if (action === 'complete-reminder') {
       await api(`/reminders/${button.dataset.reminderId}/complete`, {
@@ -594,10 +515,6 @@ document.addEventListener('submit', (event) => {
 });
 
 document.addEventListener('change', (event) => {
-  if (event.target.matches('input[name="paymentMethod"]')) {
-    updateCheckoutPaymentUI(event.target.form);
-    return;
-  }
   const form = event.target.closest('form[data-navigation-form]');
   if (form && event.target.matches('select')) form.requestSubmit();
 });

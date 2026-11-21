@@ -47,25 +47,7 @@ function cartMutationError(result) {
   }
 }
 
-const unavailablePaymentService = {
-  publicConfiguration: () => ({
-    cardAvailable: false,
-    gateway: 'PayFast',
-    mode: 'sandbox',
-    supportedCards: ['Visa', 'Mastercard'],
-    message: 'Card checkout requires PayFast merchant onboarding and environment credentials.',
-  }),
-  assertConfigured() {
-    throw new ApplicationError({
-      code: 'PAYFAST_NOT_CONFIGURED',
-      message:
-        'Card checkout is unavailable until PayFast merchant credentials are configured by the site administrator.',
-      status: 503,
-    });
-  },
-};
-
-export function createCommerceService(repository, paymentService = unavailablePaymentService) {
+export function createCommerceService(repository) {
   return {
     async wishlist(userId) {
       return (await repository.listWishlist(userId)).map((item) => ({
@@ -106,7 +88,13 @@ export function createCommerceService(repository, paymentService = unavailablePa
       return { id: String(itemId), removed: true };
     },
     async checkout(userId, delivery) {
-      if (delivery.paymentMethod === 'card') paymentService.assertConfigured();
+      if (delivery.paymentMethod !== 'cod') {
+        throw new ApplicationError({
+          code: 'INVALID_PAYMENT_METHOD',
+          message: 'Cash on Delivery is the only available payment method.',
+          status: 422,
+        });
+      }
       const result = await repository.checkout(userId, delivery);
       if (result.error === 'empty') {
         throw new ApplicationError({
@@ -137,33 +125,13 @@ export function createCommerceService(repository, paymentService = unavailablePa
           status: 403,
         });
       }
-      const response = {
+      return {
         id: String(result.id),
         orderNumber: result.orderNumber,
         totalAmount: result.totalAmount,
         paymentMethod: result.paymentMethod,
         paymentStatus: result.paymentStatus,
       };
-      if (delivery.paymentMethod === 'card') {
-        response.payment = await paymentService.initiate({
-          id: result.id,
-          orderNumber: result.orderNumber,
-          totalAmount: result.totalAmount,
-          currency: result.currency,
-          phone: result.phone,
-          customerEmail: result.customerEmail,
-        });
-      }
-      return response;
-    },
-    paymentConfiguration() {
-      return paymentService.publicConfiguration();
-    },
-    async retryPayment(userId, orderId) {
-      return { payment: await paymentService.retry(userId, orderId) };
-    },
-    async cancelPayment(userId, orderId) {
-      return paymentService.cancel(userId, orderId);
     },
     async listOrders(userId, pagination) {
       const result = await repository.listOrders(userId, pagination);
@@ -221,7 +189,7 @@ export function createCommerceService(repository, paymentService = unavailablePa
         throw new ApplicationError({
           code: 'PAID_ORDER_CANCELLATION_REQUIRES_SUPPORT',
           message:
-            'This paid card order cannot be cancelled automatically. Contact support so the refund can be handled safely.',
+            'This previously paid online order cannot be cancelled automatically. Contact support so the refund can be handled safely.',
           status: 409,
         });
       }

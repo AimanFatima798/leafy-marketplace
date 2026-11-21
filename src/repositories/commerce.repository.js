@@ -177,7 +177,7 @@ export function createCommerceRepository(database) {
       try {
         await connection.beginTransaction();
         const [userRows] = await connection.execute(
-          'SELECT email FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+          'SELECT id FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
           [userId],
         );
         if (!userRows[0]) {
@@ -220,7 +220,7 @@ export function createCommerceRepository(database) {
             JSON.stringify(delivery.address),
             total,
             total,
-            delivery.paymentMethod,
+            'cod',
             'pending',
           ],
         );
@@ -260,19 +260,13 @@ export function createCommerceRepository(database) {
            VALUES (?, 'order_placed', 'Order placed', ?, 'order', ?)`,
           [userId, `Your order ${number} has been placed.`, orderResult.insertId],
         );
-        if (delivery.paymentMethod === 'cod') {
-          for (const nurseryId of nurseryIds) {
-            await connection.execute(
-              `INSERT INTO notifications (user_id, type, title, body, resource_type, resource_id)
-               SELECT owner_user_id, 'new_order', 'New order received', ?, 'order', ?
-               FROM nurseries WHERE id = ?`,
-              [
-                `Order ${number} includes items from your nursery.`,
-                orderResult.insertId,
-                nurseryId,
-              ],
-            );
-          }
+        for (const nurseryId of nurseryIds) {
+          await connection.execute(
+            `INSERT INTO notifications (user_id, type, title, body, resource_type, resource_id)
+             SELECT owner_user_id, 'new_order', 'New order received', ?, 'order', ?
+             FROM nurseries WHERE id = ?`,
+            [`Order ${number} includes items from your nursery.`, orderResult.insertId, nurseryId],
+          );
         }
         await connection.execute(
           `DELETE ci FROM cart_items ci
@@ -285,11 +279,8 @@ export function createCommerceRepository(database) {
           id: orderResult.insertId,
           orderNumber: number,
           totalAmount: total,
-          currency: 'PKR',
-          paymentMethod: delivery.paymentMethod,
+          paymentMethod: 'cod',
           paymentStatus: 'pending',
-          phone: delivery.phone,
-          customerEmail: userRows[0].email,
         };
       } catch (error) {
         await connection.rollback();
@@ -371,7 +362,7 @@ export function createCommerceRepository(database) {
           await connection.rollback();
           return { error: 'not_found' };
         }
-        if (orders[0].payment_method === 'card' && orders[0].payment_status === 'paid') {
+        if (orders[0].payment_method !== 'cod' && orders[0].payment_status === 'paid') {
           await connection.rollback();
           return { error: 'refund_required' };
         }

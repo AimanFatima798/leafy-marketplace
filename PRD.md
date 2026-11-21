@@ -34,7 +34,7 @@
 - Nursery registration and admin approval before publishing listings.
 - Plant categories and CRUD operations for nurseries.
 - Search, sorting, filters, product pagination and stock visibility.
-- Wishlist, cart and checkout using **cash on delivery (COD)** or **credit/debit card** through PayFast's secure hosted checkout.
+- Wishlist, cart and checkout using **cash on delivery (COD)**.
 - My orders, status history and nursery fulfilment views.
 - My Garden with owned-plant entries, notes and user-managed reminder schedules.
 - Admin management of users, nurseries, categories and listings.
@@ -181,7 +181,7 @@
 ### FR-05 Checkout and orders
 
 - Collect delivery name, phone and address; show itemized totals and payment method.
-- Support COD and PayFast hosted card payment without collecting or storing raw card details.
+- Support COD only; save new orders with a pending payment status.
 - Create order and order_items in a **database transaction** and prevent overselling by locking/conditional stock updates.
 - Store **price snapshot** and **nursery_id snapshot** on each order item.
 - One order may contain items from multiple nurseries; each nursery sees and changes **only its own items**. Overall order status is derived from item-level fulfilment states.

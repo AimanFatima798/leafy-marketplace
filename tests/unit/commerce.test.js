@@ -76,51 +76,47 @@ describe('commerce service', () => {
       checkout: vi.fn().mockResolvedValue({ error: 'stock', plantName: 'Fern', available: 2 }),
     };
 
-    await expect(createCommerceService(repository).checkout('4', {})).rejects.toMatchObject({
+    await expect(
+      createCommerceService(repository).checkout('4', { paymentMethod: 'cod' }),
+    ).rejects.toMatchObject({
       code: 'INSUFFICIENT_STOCK',
       status: 409,
       details: { available: 2 },
     });
   });
 
-  it('starts hosted checkout only after a card order is saved', async () => {
+  it('places cash-on-delivery orders with a pending payment', async () => {
     const repository = {
       checkout: vi.fn().mockResolvedValue({
         id: 10,
         orderNumber: 'LFY-TEST',
         totalAmount: '500.00',
         currency: 'PKR',
-        paymentMethod: 'card',
+        paymentMethod: 'cod',
         paymentStatus: 'pending',
-        phone: '+92 300 1234567',
-        customerEmail: 'customer@example.com',
       }),
     };
-    const paymentService = {
-      assertConfigured: vi.fn(),
-      initiate: vi.fn().mockResolvedValue({ provider: 'payfast', url: 'https://example.test' }),
+    const delivery = {
+      paymentMethod: 'cod',
     };
+    const result = await createCommerceService(repository).checkout('4', delivery);
 
-    const result = await createCommerceService(repository, paymentService).checkout('4', {
-      paymentMethod: 'card',
-    });
-
-    expect(paymentService.assertConfigured).toHaveBeenCalledOnce();
-    expect(repository.checkout.mock.invocationCallOrder[0]).toBeLessThan(
-      paymentService.initiate.mock.invocationCallOrder[0],
-    );
-    expect(result.payment.provider).toBe('payfast');
+    expect(repository.checkout).toHaveBeenCalledWith('4', delivery);
+    expect(result.paymentMethod).toBe('cod');
     expect(result.paymentStatus).toBe('pending');
   });
 
-  it('rejects card checkout before creating an order when PayFast is not configured', async () => {
-    const repository = { checkout: vi.fn() };
+  it.each(['card', 'demo', '', undefined])(
+    'rejects unsupported payment method %s before creating an order',
+    async (paymentMethod) => {
+      const repository = { checkout: vi.fn() };
 
-    await expect(
-      createCommerceService(repository).checkout('4', { paymentMethod: 'card' }),
-    ).rejects.toMatchObject({ code: 'PAYFAST_NOT_CONFIGURED', status: 503 });
-    expect(repository.checkout).not.toHaveBeenCalled();
-  });
+      await expect(
+        createCommerceService(repository).checkout('4', { paymentMethod }),
+      ).rejects.toMatchObject({ code: 'INVALID_PAYMENT_METHOD', status: 422 });
+      expect(repository.checkout).not.toHaveBeenCalled();
+    },
+  );
 
   it('uses the same not-found response for foreign and missing order items', async () => {
     const repository = { updateOrderItemStatus: vi.fn().mockResolvedValue(null) };
@@ -143,7 +139,7 @@ describe('commerce service', () => {
     });
   });
 
-  it('requires support instead of silently cancelling a paid card order', async () => {
+  it('requires support instead of silently cancelling a historical paid online order', async () => {
     const repository = { cancelOrder: vi.fn().mockResolvedValue({ error: 'refund_required' }) };
 
     await expect(createCommerceService(repository).cancelOrder('4', '10')).rejects.toMatchObject({

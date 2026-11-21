@@ -31,45 +31,15 @@ describe('frontend output encoding', () => {
     expect(markup).toContain('&lt;script&gt;');
   });
 
-  it('offers COD first and a hosted card handoff without local card inputs', async () => {
+  it('offers only cash on delivery at checkout', async () => {
     const source = await fs.readFile(
       new URL('../../public/js/pages/customer.pages.js', import.meta.url),
       'utf8',
     );
-    const codPosition = source.indexOf('Cash on Delivery');
-    const cardPosition = source.indexOf('Credit/Debit Card');
-
-    expect(codPosition).toBeGreaterThan(-1);
-    expect(cardPosition).toBeGreaterThan(codPosition);
-    expect(source).not.toContain('Demo payment');
-    expect(source).toContain('Cardholder Name');
-    expect(source).toContain('Card Number');
-    expect(source).toContain('Expiry Date');
-    expect(source).toContain('CVV');
-    expect(source).toContain("entered only on PayFast's payment page");
-    expect(source).not.toMatch(/<input[^>]+name=["'](?:cardholder|card.?number|expiry|cvv)/i);
-    expect(source).not.toMatch(/autocomplete=["']cc-/i);
-  });
-
-  it('shows exact verified success and failure messages on card orders', async () => {
-    const source = await fs.readFile(
-      new URL('../../public/js/pages/customer.pages.js', import.meta.url),
-      'utf8',
-    );
-
-    expect(source).toContain('Payment Successful!');
-    expect(source).toContain('Payment Failed. Please try again.');
-    expect(source).toContain("payment_status === 'paid'");
-    expect(source).toContain("payment_status === 'failed'");
-  });
-
-  it('reveals the hosted-card panel and blocks payment when credentials are unavailable', async () => {
-    const source = await fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8');
-
-    expect(source).toContain("form.dataset.cardAvailable === 'true'");
-    expect(source).toContain('cardPanel.hidden = !cardSelected');
-    expect(source).toContain("'Pay Now Securely'");
-    expect(source).toContain("'Card Payment Unavailable'");
+    expect(source).toContain('Cash on Delivery');
+    expect(source).toContain('name="paymentMethod" value="cod"');
+    expect(source).not.toMatch(/Demo Payment|Credit\/Debit Card|PayFast|value="card"/i);
+    expect(source).not.toMatch(/Cardholder Name|Card Number|Expiry Date|CVV/i);
   });
 
   it('does not add sensitive card columns to the payment schema', async () => {
