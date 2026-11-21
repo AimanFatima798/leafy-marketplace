@@ -1,0 +1,33 @@
+import { rateLimit } from 'express-rate-limit';
+
+function createLimiter({ windowMs, limit, message }) {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    skipSuccessfulRequests: false,
+    handler(request, response) {
+      response.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMITED',
+          message,
+          requestId: request.id,
+        },
+      });
+    },
+  });
+}
+
+export const authenticationRateLimit = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  message: 'Too many authentication attempts. Please wait and try again.',
+});
+
+export const passwordResetRateLimit = createLimiter({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  message: 'Too many password reset requests. Please wait and try again.',
+});
