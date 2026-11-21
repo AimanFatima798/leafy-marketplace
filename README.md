@@ -1,6 +1,6 @@
 # Leafy
 
-Leafy is a responsive multi-vendor plant marketplace and personal plant-care application. Customers shop approved nurseries, place cash-on-delivery or demo orders, follow fulfilment, and optionally maintain a garden with their own reminders. Nursery owners manage listings, stock and their own order items. Administrators approve sellers, moderate the marketplace and review platform metrics.
+Leafy is a responsive multi-vendor plant marketplace and personal plant-care application. Customers shop approved nurseries, place cash-on-delivery orders or pay through PayFast's hosted card checkout, follow fulfilment, and optionally maintain a garden with their own reminders. Nursery owners manage listings, stock and their own order items. Administrators approve sellers, moderate the marketplace and review platform metrics.
 
 ## Technology
 
@@ -121,6 +121,29 @@ The Express application is exported from `src/index.js` for Vercel. The local-on
 - Admin provisioning is CLI-only. Sensitive admin actions create audit records.
 - Public UI values are encoded before HTML insertion and image URLs are protocol-restricted.
 
+## PayFast card payments
+
+Card details are entered only on PayFast's PCI-DSS hosted checkout. Leafy never requests or stores card numbers, expiry dates or CVVs. Visa and Mastercard are presented when PayFast enables those schemes for the merchant account.
+
+Start with a PayFast merchant sandbox account and obtain the values below from PayFast onboarding. Add them only to `.env` locally or to encrypted deployment environment variables; never commit them:
+
+```dotenv
+PAYFAST_MODE=sandbox
+PAYFAST_MERCHANT_ID=
+PAYFAST_MERCHANT_NAME=
+PAYFAST_SECURED_KEY=
+PAYFAST_RESPONSE_SECRET=
+PAYFAST_STORE_ID=
+```
+
+`PAYFAST_RESPONSE_SECRET` is the merchant response key/secret used to verify PayFast's server callback according to the merchant integration guide. The four core values—merchant ID, merchant name, secured key and response secret—must all be present. If they are absent, the checkout clearly disables card payment instead of simulating a transaction. `PAYFAST_STORE_ID` is optional.
+
+Keep `PAYFAST_MODE=sandbox` for integration testing. Change it to `live` only after PayFast supplies and activates valid production credentials. In either mode, `APP_ORIGIN` must be the public application origin; PayFast must be able to reach `POST /api/v1/payments/payfast/callback`. Production also requires HTTPS.
+
+The application saves the order as pending, requests an access token from PayFast on the backend, and posts the customer to PayFast's hosted checkout. A browser return is never trusted as proof of payment. Only a callback with a valid response key and transaction reference can mark the order paid. Failed and cancelled payments can be retried from the order page, while pending card orders remain invisible to nursery fulfilment until verified.
+
+PayFast references: [merchant onboarding](https://gopayfast.com/qa/get-started/), [hosted checkout documentation](https://gopayfast.com/wp-content/uploads/google-pay-developer-doc.pdf), and [supported checkout cards](https://gopayfast.com/qa/our-products-payfast/).
+
 ## Email and images
 
 Password reset delivery is enabled only when all SMTP variables are configured. If SMTP is unavailable, Leafy returns a clear service-unavailable response and never exposes reset tokens in responses or logs.
@@ -129,7 +152,7 @@ The included demo images are optimized local WebP assets. Production uploads sho
 
 ## Testing
 
-Unit tests cover money arithmetic, stock-related errors, order transitions, reminder recurrence, password rules, environment validation and browser output encoding. Integration tests cover security headers, CSRF, authentication, role boundaries, seller approval, catalogue validation, checkout input, garden ownership and notifications.
+Unit tests cover money arithmetic, stock-related errors, order transitions, reminder recurrence, password rules, environment validation, PayFast initiation/callback verification and browser output encoding. Integration tests cover security headers, CSRF, authentication, role boundaries, seller approval, catalogue validation, checkout input, the external callback boundary, garden ownership and notifications.
 
 For real-database verification, point `TEST_DATABASE_URL` at the isolated `leafy_test` database. Never run destructive test setup against a development or production database.
 
@@ -138,7 +161,7 @@ For real-database verification, point `TEST_DATABASE_URL` at the isolated `leafy
 1. Push the repository to a private Git host.
 2. Import it into Vercel. Vercel detects the default Express export in `src/index.js`; no custom output directory is needed.
 3. Provision hosted MySQL 8-compatible storage and external object storage in the same or a nearby region.
-4. Configure `DATABASE_URL`, `SESSION_SECRET`, `COOKIE_SECRET`, `APP_ORIGIN`, `TRUST_PROXY=true`, SMTP values and storage values as Vercel environment variables.
+4. Configure `DATABASE_URL`, `SESSION_SECRET`, `COOKIE_SECRET`, `APP_ORIGIN`, `TRUST_PROXY=true`, PayFast credentials, SMTP values and storage values as Vercel environment variables.
 5. Apply migrations through a controlled CI/administrative job, provision the first admin, deploy, and run role/checkout smoke tests against the hosted environment.
 
 Do not deploy a local MySQL Workbench connection: Workbench is a GUI, not a hosted database.

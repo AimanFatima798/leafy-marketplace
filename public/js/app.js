@@ -181,6 +181,31 @@ function setSubmitting(form, submitting) {
   });
 }
 
+function submitHostedCheckout(checkout) {
+  const allowedUrls = new Set([
+    'https://ipguat.apps.net.pk/Ecommerce/api/Transaction/PostTransaction',
+    'https://ipg1.apps.net.pk/Ecommerce/api/Transaction/PostTransaction',
+  ]);
+  const checkoutUrl = new URL(checkout?.url ?? '');
+  if (!allowedUrls.has(checkoutUrl.toString())) {
+    throw new Error('The secure payment destination was not recognized.');
+  }
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = checkoutUrl.toString();
+  form.hidden = true;
+  for (const [name, value] of Object.entries(checkout.fields ?? {})) {
+    if (!/^[A-Z0-9_]{1,64}$/.test(name) || typeof value !== 'string') continue;
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = name;
+    input.value = value;
+    form.append(input);
+  }
+  document.body.append(form);
+  form.submit();
+}
+
 async function handleForm(event) {
   const form = event.target.closest('form[data-form]');
   if (!form) return;
@@ -264,7 +289,12 @@ async function handleForm(event) {
             paymentMethod: values.paymentMethod,
           },
         });
-        toast(`Order ${data.orderNumber} placed.`);
+        if (data.payment) {
+          toast(`Order ${data.orderNumber} saved. Opening secure PayFast checkout.`);
+          submitHostedCheckout(data.payment);
+          return;
+        }
+        toast(`Order ${data.orderNumber} placed with cash on delivery.`);
         return navigate(`/customer/orders/${data.id}`, true);
       }
       case 'garden':
@@ -389,6 +419,14 @@ async function handleForm(event) {
         break;
     }
   } catch (error) {
+    if (
+      form.dataset.form === 'checkout' &&
+      error.code === 'PAYMENT_GATEWAY_UNAVAILABLE' &&
+      error.details?.orderId
+    ) {
+      toast(error.message, 'error');
+      return navigate(`/customer/orders/${error.details.orderId}`, true);
+    }
     feedback(form, formError(error));
   } finally {
     setSubmitting(form, false);
@@ -433,6 +471,14 @@ async function handleAction(event) {
       await api(`/orders/${button.dataset.orderId}/cancel`, { method: 'POST' });
       toast('Order cancelled.');
       return render();
+    }
+    if (action === 'retry-payment') {
+      const { data } = await api(`/orders/${button.dataset.orderId}/payment`, {
+        method: 'POST',
+      });
+      toast('Opening secure PayFast checkout.');
+      submitHostedCheckout(data.payment);
+      return;
     }
     if (action === 'complete-reminder') {
       await api(`/reminders/${button.dataset.reminderId}/complete`, {

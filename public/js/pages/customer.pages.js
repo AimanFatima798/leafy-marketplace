@@ -83,7 +83,11 @@ export async function cartPage() {
 }
 
 export async function checkoutPage() {
-  const [{ data: cart }, { data: profile }] = await Promise.all([api('/cart'), api('/profile')]);
+  const [{ data: cart }, { data: profile }, { data: paymentConfig }] = await Promise.all([
+    api('/cart'),
+    api('/profile'),
+    api('/payments/config'),
+  ]);
   if (!cart.items.length)
     return {
       title: 'Checkout',
@@ -98,12 +102,14 @@ export async function checkoutPage() {
       ),
     };
   const address = profile.address ?? {};
+  const cardDisabled = !paymentConfig.cardAvailable;
+  const cardMode = paymentConfig.mode === 'sandbox' ? 'Sandbox' : 'Live';
   return {
     title: 'Checkout',
     html: layout(
       'Checkout',
       '/customer/cart',
-      `<div class="checkout-layout"><form class="dashboard-card surface-form" data-form="checkout"><h2>Delivery details</h2><div class="form-grid"><label>Delivery name<input name="name" required maxlength="120" value="${escapeHtml(profile.name)}"></label><label>Phone<input name="phone" type="tel" required value="${escapeHtml(profile.phone || '')}"></label></div><label>Address line<input name="line1" required minlength="5" maxlength="200" value="${escapeHtml(address.line1 || '')}"></label><label>Address line 2 <small>optional</small><input name="line2" maxlength="200" value="${escapeHtml(address.line2 || '')}"></label><div class="form-grid"><label>City<input name="city" required value="${escapeHtml(address.city || '')}"></label><label>Region<input name="region" required value="${escapeHtml(address.region || '')}"></label><label>Postal code<input name="postalCode" required value="${escapeHtml(address.postalCode || '')}"></label></div><fieldset><legend>Payment</legend><label class="payment-choice"><input type="radio" name="paymentMethod" value="cod" checked><span><strong>Cash on delivery</strong><small>Pay when your order arrives.</small></span></label><label class="payment-choice"><input type="radio" name="paymentMethod" value="demo"><span><strong>Demo payment</strong><small>For demonstration only. No money is charged.</small></span></label></fieldset><div class="form-feedback" aria-live="polite"></div><button class="btn btn-primary btn-lg" type="submit">Place order</button></form><aside class="order-summary"><h2>Your plants</h2>${cart.items.map((item) => `<div><span>${escapeHtml(item.name)} × ${item.quantity}</span><strong>${formatMoney(Number(item.price) * item.quantity, item.currency)}</strong></div>`).join('')}<hr><div class="summary-total"><span>Total</span><strong>${formatMoney(cart.totalAmount, cart.currency)}</strong></div></aside></div>`,
+      `<div class="checkout-layout"><form class="dashboard-card surface-form" data-form="checkout"><h2>Delivery details</h2><div class="form-grid"><label>Delivery name<input name="name" required maxlength="120" value="${escapeHtml(profile.name)}"></label><label>Phone<input name="phone" type="tel" required value="${escapeHtml(profile.phone || '')}"></label></div><label>Address line<input name="line1" required minlength="5" maxlength="200" value="${escapeHtml(address.line1 || '')}"></label><label>Address line 2 <small>optional</small><input name="line2" maxlength="200" value="${escapeHtml(address.line2 || '')}"></label><div class="form-grid"><label>City<input name="city" required value="${escapeHtml(address.city || '')}"></label><label>Region<input name="region" required value="${escapeHtml(address.region || '')}"></label><label>Postal code<input name="postalCode" required value="${escapeHtml(address.postalCode || '')}"></label></div><fieldset><legend>Payment</legend><label class="payment-choice"><input type="radio" name="paymentMethod" value="cod" checked><span><strong>Cash on delivery</strong><small>Pay when your order arrives.</small></span></label><label class="payment-choice ${cardDisabled ? 'payment-choice-disabled' : ''}"><input type="radio" name="paymentMethod" value="card" ${cardDisabled ? 'disabled' : ''}><span><strong>Debit/Credit Card <span class="payment-mode">${escapeHtml(cardMode)}</span></strong><small>Visa and Mastercard where enabled. Card details are entered only on PayFast's secure hosted checkout.</small><small>${escapeHtml(paymentConfig.message)}</small></span></label></fieldset><div class="form-feedback" aria-live="polite"></div><button class="btn btn-primary btn-lg" type="submit">Place order</button></form><aside class="order-summary"><h2>Your plants</h2>${cart.items.map((item) => `<div><span>${escapeHtml(item.name)} × ${item.quantity}</span><strong>${formatMoney(Number(item.price) * item.quantity, item.currency)}</strong></div>`).join('')}<hr><div class="summary-total"><span>Total</span><strong>${formatMoney(cart.totalAmount, cart.currency)}</strong></div></aside></div>`,
     ),
   };
 }
@@ -127,13 +133,38 @@ export async function ordersPage() {
 }
 
 export async function orderDetailPage(id) {
+  const paymentReturn = new URL(window.location.href).searchParams.get('payment');
+  if (paymentReturn === 'cancelled') {
+    try {
+      await api(`/orders/${id}/payment/cancel`, { method: 'POST' });
+    } catch (error) {
+      if (error.code !== 'PAYMENT_ALREADY_COMPLETED') throw error;
+    }
+    window.history.replaceState({}, '', `/customer/orders/${id}`);
+  }
   const { data: order } = await api(`/orders/${id}`);
+  const paymentMethod = order.payment_method === 'card' ? 'Debit/Credit Card' : 'Cash on delivery';
+  const paymentNotice =
+    paymentReturn === 'return' && order.payment_status === 'paid'
+      ? '<div class="alert alert-success">Payment verified by PayFast.</div>'
+      : paymentReturn === 'return'
+        ? '<div class="alert alert-warning">PayFast returned you to Leafy, but backend verification is still pending. This page will never show paid until the signed gateway callback is verified.</div>'
+        : paymentReturn === 'cancelled' && order.payment_status === 'paid'
+          ? '<div class="alert alert-success">Your card payment was already verified before the checkout page returned.</div>'
+          : paymentReturn === 'cancelled' && order.payment_status === 'cancelled'
+            ? '<div class="alert alert-warning">Card checkout was cancelled. Your order is saved and you can retry below.</div>'
+            : '';
+  const canRetryPayment =
+    order.payment_method === 'card' && ['failed', 'cancelled'].includes(order.payment_status);
+  const canCancelOrder =
+    order.status === 'pending' &&
+    !(order.payment_method === 'card' && order.payment_status === 'paid');
   return {
     title: `Order ${order.order_number}`,
     html: layout(
       `Order ${order.order_number}`,
       '/customer/orders',
-      `<div class="detail-heading"><div>${statusChip(order.status)}<p>Placed ${formatDate(order.created_at)}</p></div><div><strong>${formatMoney(order.total_amount, order.currency)}</strong>${order.status === 'pending' ? `<button class="btn btn-sm btn-outline-danger ms-3" data-action="cancel-order" data-order-id="${order.id}">Cancel order</button>` : ''}</div></div><div class="dashboard-grid"><section class="dashboard-card"><h2>Items</h2>${order.items.map((item) => `<article class="order-item"><div><strong>${escapeHtml(item.product_name_snapshot)}</strong><small>${escapeHtml(item.nursery_name)} · Qty ${item.quantity}</small></div><div>${statusChip(item.status)}<strong>${formatMoney(Number(item.unit_price_snapshot) * item.quantity, order.currency)}</strong></div></article>`).join('')}</section><aside class="dashboard-card"><h2>Delivery</h2><p><strong>${escapeHtml(order.delivery_name)}</strong><br>${escapeHtml(order.address_snapshot.line1)}<br>${escapeHtml(order.address_snapshot.city)}, ${escapeHtml(order.address_snapshot.region)} ${escapeHtml(order.address_snapshot.postalCode)}<br>${escapeHtml(order.phone)}</p><h2>Payment</h2><p>${escapeHtml(order.payment_method.toUpperCase())} · ${statusChip(order.payment_status)}</p></aside></div>`,
+      `${paymentNotice}<div class="detail-heading"><div>${statusChip(order.status)}<p>Placed ${formatDate(order.created_at)}</p></div><div><strong>${formatMoney(order.total_amount, order.currency)}</strong>${canCancelOrder ? `<button class="btn btn-sm btn-outline-danger ms-3" data-action="cancel-order" data-order-id="${order.id}">Cancel order</button>` : ''}</div></div><div class="dashboard-grid"><section class="dashboard-card"><h2>Items</h2>${order.items.map((item) => `<article class="order-item"><div><strong>${escapeHtml(item.product_name_snapshot)}</strong><small>${escapeHtml(item.nursery_name)} · Qty ${item.quantity}</small></div><div>${statusChip(item.status)}<strong>${formatMoney(Number(item.unit_price_snapshot) * item.quantity, order.currency)}</strong></div></article>`).join('')}</section><aside class="dashboard-card"><h2>Delivery</h2><p><strong>${escapeHtml(order.delivery_name)}</strong><br>${escapeHtml(order.address_snapshot.line1)}<br>${escapeHtml(order.address_snapshot.city)}, ${escapeHtml(order.address_snapshot.region)} ${escapeHtml(order.address_snapshot.postalCode)}<br>${escapeHtml(order.phone)}</p><h2>Payment</h2><p>${escapeHtml(paymentMethod)} · ${statusChip(order.payment_status)}</p>${order.payment_reference ? `<small>Verified reference: ${escapeHtml(order.payment_reference)}</small>` : ''}${order.payment_method === 'card' && order.payment_status === 'pending' ? `<p><small>Awaiting signed gateway verification. <a href="/customer/orders/${order.id}" data-link>Refresh status</a></small></p>` : ''}${canRetryPayment ? `<button class="btn btn-primary w-100" type="button" data-action="retry-payment" data-order-id="${order.id}">Retry secure card payment</button>` : ''}</aside></div>`,
     ),
   };
 }

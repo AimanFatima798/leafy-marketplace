@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { escapeHtml, plantCard, safeImageUrl } from '../../public/js/ui.js';
 
@@ -28,5 +29,31 @@ describe('frontend output encoding', () => {
     expect(markup).not.toContain('javascript:');
     expect(markup).not.toContain('<b>');
     expect(markup).toContain('&lt;script&gt;');
+  });
+
+  it('offers COD first and hosted card payment second without collecting card data', async () => {
+    const source = await fs.readFile(
+      new URL('../../public/js/pages/customer.pages.js', import.meta.url),
+      'utf8',
+    );
+    const codPosition = source.indexOf('Cash on delivery');
+    const cardPosition = source.indexOf('Debit/Credit Card');
+
+    expect(codPosition).toBeGreaterThan(-1);
+    expect(cardPosition).toBeGreaterThan(codPosition);
+    expect(source).not.toContain('Demo payment');
+    expect(source).not.toMatch(/card.?number|cvv|security.?code/i);
+    expect(source).toContain("PayFast's secure hosted checkout");
+  });
+
+  it('does not add sensitive card columns to the payment schema', async () => {
+    const migration = await fs.readFile(
+      new URL('../../database/migrations/002_real_card_payments.sql', import.meta.url),
+      'utf8',
+    );
+
+    expect(migration).toContain('CREATE TABLE payment_transactions');
+    expect(migration).toContain('gateway_transaction_reference');
+    expect(migration).not.toMatch(/card.?number|\bcvv\b|security.?code/i);
   });
 });

@@ -1064,7 +1064,8 @@ body.dashboard-view .site-footer {
 .status-approved,
 .status-active,
 .status-delivered,
-.status-confirmed {
+.status-confirmed,
+.status-paid {
   color: #235d38;
   background: #dcecdf;
   border-color: #bdd8c4;
@@ -1072,14 +1073,14 @@ body.dashboard-view .site-footer {
 
 .status-rejected,
 .status-suspended,
-.status-cancelled {
+.status-cancelled,
+.status-failed {
   color: #80332f;
   background: #f5deda;
   border-color: #e8c2bd;
 }
 
-.status-shipped,
-.status-demo_paid {
+.status-shipped {
   color: #244f73;
   background: #dceaf5;
   border-color: #c0d8e9;
@@ -1157,6 +1158,22 @@ body.dashboard-view .site-footer {
 .payment-choice span,
 .payment-choice small {
   display: block;
+}
+
+.payment-choice-disabled {
+  color: #626861;
+  background: #f3f4f2;
+  cursor: not-allowed;
+}
+
+.payment-mode {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.15rem 0.4rem;
+  color: var(--leafy-green);
+  font-size: 0.75rem;
+  border: 1px solid var(--leafy-border);
+  border-radius: 999px;
 }
 
 .detail-heading {
