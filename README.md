@@ -40,10 +40,11 @@ Leafy is a responsive multi-vendor plant marketplace and personal plant-care app
    npm.cmd install
    ```
 
-3. Copy `.env.example` to `.env`. Set your database URLs and generate two different application secrets of at least 32 random characters. `.env` is ignored by Git.
+3. Copy `.env.example` to `.env`, set the database URLs, then securely generate two different application secrets. `.env` is ignored by Git. Running the generator again rotates the secrets and signs out existing sessions.
 
    ```powershell
    Copy-Item .env.example .env
+   npm.cmd run env:generate-secrets
    ```
 
 4. Apply the schema:
@@ -76,18 +77,19 @@ PowerShell on some Windows systems blocks `npm.ps1`; `npm.cmd` runs the same npm
 
 ## Commands
 
-| Command                       | Purpose                                         |
-| ----------------------------- | ----------------------------------------------- |
-| `npm.cmd run dev`             | Start the local server with file watching       |
-| `npm.cmd start`               | Start the local server without watching         |
-| `npm.cmd run db:migrate`      | Apply checksummed SQL migrations                |
-| `npm.cmd run admin:provision` | Create the initial non-public admin account     |
-| `npm.cmd run db:seed`         | Seed repeatable demo data using local passwords |
-| `npm.cmd test`                | Run all tests                                   |
-| `npm.cmd run test:coverage`   | Run tests with coverage                         |
-| `npm.cmd run lint`            | Run ESLint                                      |
-| `npm.cmd run format:check`    | Verify formatting                               |
-| `npm.cmd run check`           | Run lint, tests and formatting                  |
+| Command                            | Purpose                                         |
+| ---------------------------------- | ----------------------------------------------- |
+| `npm.cmd run dev`                  | Start the local server with file watching       |
+| `npm.cmd start`                    | Start the local server without watching         |
+| `npm.cmd run env:generate-secrets` | Generate or rotate local application secrets    |
+| `npm.cmd run db:migrate`           | Apply checksummed SQL migrations                |
+| `npm.cmd run admin:provision`      | Create the initial non-public admin account     |
+| `npm.cmd run db:seed`              | Seed repeatable demo data using local passwords |
+| `npm.cmd test`                     | Run all tests                                   |
+| `npm.cmd run test:coverage`        | Run tests with coverage                         |
+| `npm.cmd run lint`                 | Run ESLint                                      |
+| `npm.cmd run format:check`         | Verify formatting                               |
+| `npm.cmd run check`                | Run lint, tests and formatting                  |
 
 ## Organization
 
