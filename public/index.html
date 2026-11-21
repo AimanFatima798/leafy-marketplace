@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Discover plants from trusted local nurseries and keep your collection thriving with Leafy."
+    />
+    <title>Leafy — Grow Green, Live Better</title>
+    <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="/css/styles.css" />
+    <script type="module" src="/js/app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <header class="site-header">
+      <nav class="navbar navbar-expand-lg" aria-label="Main navigation">
+        <div class="container">
+          <a class="navbar-brand brand" href="/" data-link aria-label="Leafy home">
+            <span class="brand-mark" aria-hidden="true">L</span>
+            <span>Leafy</span>
+          </a>
+          <button
+            class="navbar-toggler"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#main-navigation"
+            aria-controls="main-navigation"
+            aria-expanded="false"
+            aria-label="Open navigation"
+          >
+            <span class="navbar-toggler-icon"></span>
+          </button>
+          <div class="collapse navbar-collapse" id="main-navigation">
+            <ul class="navbar-nav mx-auto gap-lg-2">
+              <li class="nav-item"><a class="nav-link" href="/shop" data-link>Shop</a></li>
+              <li class="nav-item"><a class="nav-link" href="/about" data-link>About</a></li>
+              <li class="nav-item"><a class="nav-link" href="/contact" data-link>Help</a></li>
+            </ul>
+            <div class="d-flex align-items-center gap-2" id="account-actions">
+              <a class="btn btn-link text-decoration-none" href="/login" data-link>Sign in</a>
+              <a class="btn btn-primary" href="/register" data-link>Join Leafy</a>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <main id="main-content" tabindex="-1"></main>
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div>
+          <a class="brand footer-brand" href="/" data-link>
+            <span class="brand-mark" aria-hidden="true">L</span><span>Leafy</span>
+          </a>
+          <p>Thoughtfully sourced plants for greener homes and happier spaces.</p>
+        </div>
+        <div>
+          <h2>Explore</h2>
+          <a href="/shop" data-link>Shop plants</a>
+          <a href="/about" data-link>Our story</a>
+          <a href="/contact" data-link>Help & contact</a>
+        </div>
+        <div>
+          <h2>For nurseries</h2>
+          <a href="/register?role=nursery_owner" data-link>Sell on Leafy</a>
+          <a href="/login" data-link>Nursery sign in</a>
+        </div>
+      </div>
+      <div class="container footer-bottom">
+        <span>© <span id="current-year"></span> Leafy</span>
+        <span>Plant care varies by species, season and environment.</span>
+      </div>
+    </footer>
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+    <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js" defer></script>
+  </body>
+</html>

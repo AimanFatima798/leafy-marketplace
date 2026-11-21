@@ -1,0 +1,58 @@
+import { ZodError } from 'zod';
+import { isApplicationError } from '../lib/application-error.js';
+import { sendError } from '../lib/api-response.js';
+
+export function notFoundHandler(request, _response, next) {
+  next({
+    name: 'ApplicationError',
+    code: 'ROUTE_NOT_FOUND',
+    message: `No route exists for ${request.method} ${request.path}`,
+    status: 404,
+  });
+}
+
+export function errorHandler(error, request, response, _next) {
+  if (response.headersSent) {
+    return _next(error);
+  }
+
+  if (error instanceof ZodError) {
+    return sendError(
+      response,
+      {
+        code: 'VALIDATION_FAILED',
+        message: 'Please correct the highlighted fields.',
+        details: error.issues.map((issue) => ({
+          field: issue.path.join('.'),
+          message: issue.message,
+        })),
+        requestId: request.id,
+      },
+      422,
+    );
+  }
+
+  if (isApplicationError(error) || error?.name === 'ApplicationError') {
+    return sendError(
+      response,
+      {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        requestId: request.id,
+      },
+      error.status,
+    );
+  }
+
+  request.log?.error({ err: error }, 'Unhandled request error');
+  return sendError(
+    response,
+    {
+      code: 'INTERNAL_ERROR',
+      message: 'Something went wrong. Please try again later.',
+      requestId: request.id,
+    },
+    500,
+  );
+}
