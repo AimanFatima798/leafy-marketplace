@@ -39,7 +39,7 @@ const updatePlantSchema = z
   )
   .refine((value) => Object.keys(value).length > 0, 'At least one field must be changed');
 
-export function createNurseryRouter({ service, commerceService }) {
+export function createNurseryRouter({ service, commerceService, operationsService }) {
   const router = Router();
   router.use(requireRole('nursery_owner'));
 
@@ -132,6 +132,20 @@ export function createNurseryRouter({ service, commerceService }) {
           note: update.note,
           actorId: request.identity.id,
         }),
+      );
+    }),
+  );
+
+  router.get(
+    '/reports',
+    requireApprovedNursery,
+    asyncHandler(async (request, response) => {
+      const { period } = z
+        .object({ period: z.enum(['7', '30', '90', '365']).default('30') })
+        .parse(request.query);
+      sendSuccess(
+        response,
+        await operationsService.nurseryReport(request.identity.nursery.id, Number(period)),
       );
     }),
   );
