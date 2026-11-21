@@ -36,8 +36,8 @@ describe('frontend output encoding', () => {
       new URL('../../public/js/pages/customer.pages.js', import.meta.url),
       'utf8',
     );
-    const codPosition = source.indexOf('Cash on delivery');
-    const cardPosition = source.indexOf('Debit/Credit Card');
+    const codPosition = source.indexOf('Cash on Delivery');
+    const cardPosition = source.indexOf('Credit/Debit Card');
 
     expect(codPosition).toBeGreaterThan(-1);
     expect(cardPosition).toBeGreaterThan(codPosition);

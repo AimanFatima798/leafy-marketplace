@@ -137,7 +137,7 @@ describe('commerce routes', () => {
     );
   });
 
-  it('removes demo payments and accepts card as the second real method', async () => {
+  it('rejects the legacy payment value with a refresh message and accepts card', async () => {
     const { app, commerceService } = context({
       id: 4,
       name: 'Customer',
@@ -169,6 +169,12 @@ describe('commerce routes', () => {
       .send({ ...delivery, paymentMethod: 'card' });
 
     expect(demoResponse.status).toBe(422);
+    expect(demoResponse.body.error.details).toContainEqual(
+      expect.objectContaining({
+        field: 'paymentMethod',
+        message: expect.stringContaining('Refresh'),
+      }),
+    );
     expect(cardResponse.status).toBe(201);
     expect(commerceService.checkout).toHaveBeenCalledWith(
       '4',

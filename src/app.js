@@ -43,6 +43,13 @@ import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 const publicDirectory = path.resolve(currentDirectory, '../public');
 const bootstrapDirectory = path.resolve(currentDirectory, '../node_modules/bootstrap/dist');
+const REVALIDATED_ASSET_EXTENSIONS = new Set(['.css', '.html', '.js']);
+
+function setPublicCacheHeaders(response, filePath) {
+  if (REVALIDATED_ASSET_EXTENSIONS.has(path.extname(filePath).toLowerCase())) {
+    response.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  }
+}
 
 export function createApp({ environment, database, logger, overrides = {} }) {
   const app = express();
@@ -152,7 +159,10 @@ export function createApp({ environment, database, logger, overrides = {} }) {
     express.static(bootstrapDirectory, { maxAge: '1y', immutable: true }),
   );
   app.use(
-    express.static(publicDirectory, { maxAge: environment.NODE_ENV === 'production' ? '1h' : 0 }),
+    express.static(publicDirectory, {
+      maxAge: environment.NODE_ENV === 'production' ? '1h' : 0,
+      setHeaders: setPublicCacheHeaders,
+    }),
   );
 
   app.use('/api/v1/health', createHealthRouter({ database }));
@@ -170,6 +180,7 @@ export function createApp({ environment, database, logger, overrides = {} }) {
 
   app.use('/api', notFoundHandler);
   app.get('/{*splat}', (_request, response) => {
+    response.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     response.sendFile(path.join(publicDirectory, 'index.html'));
   });
   app.use(notFoundHandler);

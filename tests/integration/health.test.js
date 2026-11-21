@@ -47,4 +47,24 @@ describe('health endpoint', () => {
     expect(response.status).toBe(404);
     expect(response.body.error.code).toBe('ROUTE_NOT_FOUND');
   });
+
+  it('forces unversioned browser code to revalidate after a deployment', async () => {
+    const app = createApp({
+      environment: { ...environment, NODE_ENV: 'production' },
+      database: { query: vi.fn() },
+      logger: pino({ level: 'silent' }),
+    });
+
+    const [page, nestedPage, script, image] = await Promise.all([
+      request(app).get('/'),
+      request(app).get('/customer/checkout'),
+      request(app).get('/js/pages/customer.pages.js'),
+      request(app).get('/images/fern.webp'),
+    ]);
+
+    expect(page.headers['cache-control']).toBe('no-store, no-cache, must-revalidate');
+    expect(nestedPage.headers['cache-control']).toBe('no-store, no-cache, must-revalidate');
+    expect(script.headers['cache-control']).toBe('no-store, no-cache, must-revalidate');
+    expect(image.headers['cache-control']).toContain('max-age=3600');
+  });
 });

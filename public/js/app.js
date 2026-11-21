@@ -274,6 +274,11 @@ async function handleForm(event) {
         toast('Cart updated.');
         return render();
       case 'checkout': {
+        if (!['cod', 'card'].includes(values.paymentMethod)) {
+          throw new Error(
+            'Choose Cash on Delivery or Credit/Debit Card. Refresh the page if an old payment option is still visible.',
+          );
+        }
         const { data } = await api('/orders', {
           method: 'POST',
           body: {

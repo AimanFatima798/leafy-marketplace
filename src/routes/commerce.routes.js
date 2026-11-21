@@ -93,7 +93,10 @@ export function createCommerceRouter({ service }) {
             region: z.string().trim().min(2).max(100),
             postalCode: z.string().trim().min(3).max(20),
           }),
-          paymentMethod: z.enum(['cod', 'card']),
+          paymentMethod: z.enum(['cod', 'card'], {
+            error:
+              'Choose Cash on Delivery or Credit/Debit Card. Refresh the page if an old payment option is still visible.',
+          }),
         })
         .parse(request.body);
       sendSuccess(response, await service.checkout(request.identity.id, input), 201);
