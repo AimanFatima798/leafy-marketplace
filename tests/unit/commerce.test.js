@@ -94,4 +94,13 @@ describe('commerce service', () => {
       }),
     ).rejects.toMatchObject({ code: 'ORDER_ITEM_NOT_FOUND', status: 404 });
   });
+
+  it('rejects cancellation after fulfilment has started', async () => {
+    const repository = { cancelOrder: vi.fn().mockResolvedValue({ error: 'not_cancellable' }) };
+
+    await expect(createCommerceService(repository).cancelOrder('4', '10')).rejects.toMatchObject({
+      code: 'ORDER_CANCELLATION_UNAVAILABLE',
+      status: 409,
+    });
+  });
 });

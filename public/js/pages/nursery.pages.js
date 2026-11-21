@@ -64,7 +64,7 @@ export async function nurseryProfilePage() {
     html: layout(
       'Nursery profile',
       '/nursery/profile',
-      `<section class="dashboard-card profile-summary"><div><p class="eyebrow">Application status</p>${statusChip(profile.approval_status)}<h2>${escapeHtml(profile.name)}</h2><p>${escapeHtml(profile.description)}</p></div><dl><div><dt>Service area</dt><dd>${escapeHtml(profile.service_area)}</dd></div><div><dt>Contact</dt><dd>${escapeHtml(profile.contact_phone)}</dd></div><div><dt>Joined</dt><dd>${formatDate(profile.created_at)}</dd></div></dl></section>`,
+      `<div class="dashboard-grid"><form class="dashboard-card surface-form" data-form="nursery-profile"><p class="eyebrow">Application status</p>${statusChip(profile.approval_status)}<label>Nursery name<input name="name" required minlength="2" maxlength="160" value="${escapeHtml(profile.name)}"></label><label>Description<textarea name="description" required minlength="30" maxlength="3000" rows="5">${escapeHtml(profile.description)}</textarea></label><div class="form-grid"><label>Contact phone<input name="contactPhone" required value="${escapeHtml(profile.contact_phone)}"></label><label>Service area<input name="serviceArea" required value="${escapeHtml(profile.service_area)}"></label></div><div class="form-feedback" aria-live="polite"></div><button class="btn btn-primary" type="submit">Save nursery profile</button></form><aside class="dashboard-card"><h2>Account history</h2><dl><div><dt>Joined</dt><dd>${formatDate(profile.created_at)}</dd></div><div><dt>Last reviewed</dt><dd>${formatDate(profile.reviewed_at)}</dd></div></dl><p class="care-note">Material business changes may be reviewed by Leafy administrators.</p></aside></div>`,
     ),
   };
 }

@@ -49,6 +49,25 @@ export function createNurseryRouter({ service, commerceService, operationsServic
       sendSuccess(response, await service.profile(request.identity.nursery.id));
     }),
   );
+  router.patch(
+    '/profile',
+    asyncHandler(async (request, response) => {
+      const updates = z
+        .object({
+          name: z.string().trim().min(2).max(160).optional(),
+          description: z.string().trim().min(30).max(3000).optional(),
+          contactPhone: z
+            .string()
+            .trim()
+            .regex(/^\+?[0-9][0-9\s()-]{6,30}$/)
+            .optional(),
+          serviceArea: z.string().trim().min(2).max(160).optional(),
+        })
+        .refine((value) => Object.keys(value).length > 0)
+        .parse(request.body);
+      sendSuccess(response, await service.updateProfile(request.identity.nursery.id, updates));
+    }),
+  );
 
   router.get(
     '/plants',

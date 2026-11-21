@@ -33,6 +33,7 @@ function context(identity) {
       .mockResolvedValue({ id: '10', orderNumber: 'LFY-TEST', totalAmount: '500.00' }),
     listOrders: vi.fn(),
     order: vi.fn(),
+    cancelOrder: vi.fn().mockResolvedValue({ id: '10', status: 'cancelled' }),
     listNurseryOrderItems: vi.fn(),
     updateOrderItemStatus: vi.fn(),
   };
@@ -127,5 +128,24 @@ describe('commerce routes', () => {
       '4',
       expect.not.objectContaining({ totalAmount: expect.anything() }),
     );
+  });
+
+  it('cancels only the signed-in customer order through the scoped service', async () => {
+    const { app, commerceService } = context({
+      id: 4,
+      name: 'Customer',
+      email: 'customer@example.com',
+      role: 'customer',
+      status: 'active',
+    });
+    const agent = request.agent(app);
+    const csrfToken = await signIn(agent);
+    const response = await agent
+      .post('/api/v1/orders/10/cancel')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', csrfToken);
+
+    expect(response.status).toBe(200);
+    expect(commerceService.cancelOrder).toHaveBeenCalledWith('4', '10');
   });
 });

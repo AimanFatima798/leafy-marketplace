@@ -153,6 +153,24 @@ export function createCommerceService(repository) {
         history: order.history.map(identifiers),
       };
     },
+    async cancelOrder(userId, orderId) {
+      const result = await repository.cancelOrder(userId, orderId);
+      if (result.error === 'not_found') {
+        throw new ApplicationError({
+          code: 'ORDER_NOT_FOUND',
+          message: 'Order not found.',
+          status: 404,
+        });
+      }
+      if (result.error === 'not_cancellable') {
+        throw new ApplicationError({
+          code: 'ORDER_CANCELLATION_UNAVAILABLE',
+          message: 'This order is already being processed and can no longer be cancelled online.',
+          status: 409,
+        });
+      }
+      return identifiers(result);
+    },
     async listNurseryOrderItems(nurseryId, status, pagination) {
       const result = await repository.listNurseryOrderItems(nurseryId, status, pagination);
       return {

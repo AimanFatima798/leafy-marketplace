@@ -108,5 +108,14 @@ export function createCommerceRouter({ service }) {
       );
     }),
   );
+  router.post(
+    '/orders/:id/cancel',
+    asyncHandler(async (request, response) => {
+      sendSuccess(
+        response,
+        await service.cancelOrder(request.identity.id, idSchema.parse(request.params.id)),
+      );
+    }),
+  );
   return router;
 }

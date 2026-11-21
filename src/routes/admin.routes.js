@@ -135,6 +135,36 @@ export function createAdminRouter({ service }) {
   );
 
   router.get(
+    '/plants',
+    asyncHandler(async (request, response) => {
+      const filters = z
+        .object({
+          status: z.enum(['draft', 'active', 'archived', 'suspended']).optional(),
+          search: z.string().trim().min(1).max(100).optional(),
+        })
+        .parse(request.query);
+      const pagination = parsePagination(request.query);
+      const result = await service.listPlants(filters, pagination);
+      sendSuccess(response, result.items, 200, result.meta);
+    }),
+  );
+
+  router.get(
+    '/orders',
+    asyncHandler(async (request, response) => {
+      const filters = z
+        .object({
+          paymentStatus: z.enum(['pending', 'demo_paid', 'paid', 'cancelled']).optional(),
+          search: z.string().trim().min(1).max(100).optional(),
+        })
+        .parse(request.query);
+      const pagination = parsePagination(request.query);
+      const result = await service.listOrders(filters, pagination);
+      sendSuccess(response, result.items, 200, result.meta);
+    }),
+  );
+
+  router.get(
     '/reports',
     asyncHandler(async (_request, response) => {
       sendSuccess(response, await service.reports());

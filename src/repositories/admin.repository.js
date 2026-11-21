@@ -216,6 +216,71 @@ export function createAdminRepository(database) {
       }
     },
 
+    async listPlants({ status, search, pageSize, offset }) {
+      const conditions = [];
+      const parameters = [];
+      if (status) {
+        conditions.push('p.status = ?');
+        parameters.push(status);
+      }
+      if (search) {
+        conditions.push('(p.name LIKE ? OR n.name LIKE ?)');
+        parameters.push(`%${search}%`, `%${search}%`);
+      }
+      const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+      const [items] = await database.execute(
+        `SELECT p.id, p.name, p.slug, p.price, p.currency, p.stock_quantity, p.status,
+                p.created_at, n.name AS nursery_name, c.name AS category_name
+         FROM plants p
+         INNER JOIN nurseries n ON n.id = p.nursery_id
+         INNER JOIN categories c ON c.id = p.category_id
+         ${where}
+         ORDER BY p.created_at DESC, p.id DESC
+         LIMIT ? OFFSET ?`,
+        [...parameters, pageSize, offset],
+      );
+      const [countRows] = await database.execute(
+        `SELECT COUNT(*) AS total FROM plants p
+         INNER JOIN nurseries n ON n.id = p.nursery_id ${where}`,
+        parameters,
+      );
+      return { items, total: Number(countRows[0].total) };
+    },
+
+    async listOrders({ paymentStatus, search, pageSize, offset }) {
+      const conditions = [];
+      const parameters = [];
+      if (paymentStatus) {
+        conditions.push('o.payment_status = ?');
+        parameters.push(paymentStatus);
+      }
+      if (search) {
+        conditions.push('(o.order_number LIKE ? OR u.email LIKE ?)');
+        parameters.push(`%${search}%`, `%${search}%`);
+      }
+      const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+      const [items] = await database.execute(
+        `SELECT o.id, o.order_number, o.total_amount, o.currency, o.payment_method,
+                o.payment_status, o.created_at, u.name AS customer_name, u.email AS customer_email,
+                GROUP_CONCAT(oi.status ORDER BY oi.id) AS item_statuses,
+                SUM(oi.quantity) AS item_count
+         FROM orders o
+         INNER JOIN users u ON u.id = o.user_id
+         INNER JOIN order_items oi ON oi.order_id = o.id
+         ${where}
+         GROUP BY o.id
+         ORDER BY o.created_at DESC, o.id DESC
+         LIMIT ? OFFSET ?`,
+        [...parameters, pageSize, offset],
+      );
+      const [countRows] = await database.execute(
+        `SELECT COUNT(*) AS total FROM orders o
+         INNER JOIN users u ON u.id = o.user_id ${where}`,
+        parameters,
+      );
+      return { items, total: Number(countRows[0].total) };
+    },
+
     async reports() {
       const [rows] = await database.query(
         `SELECT

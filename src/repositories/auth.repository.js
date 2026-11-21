@@ -57,6 +57,20 @@ export function createAuthRepository(database) {
            AND (expires_at <= CURRENT_TIMESTAMP(3) OR revoked_at IS NOT NULL)`,
         [userId],
       );
+      await database.execute(
+        `UPDATE sessions
+         SET revoked_at = CURRENT_TIMESTAMP(3)
+         WHERE user_id = ? AND revoked_at IS NULL
+           AND id NOT IN (
+             SELECT id FROM (
+               SELECT id FROM sessions
+               WHERE user_id = ? AND revoked_at IS NULL
+               ORDER BY created_at DESC, id DESC
+               LIMIT 10
+             ) AS retained_sessions
+           )`,
+        [userId, userId],
+      );
     },
 
     async revokeSession(tokenHash) {

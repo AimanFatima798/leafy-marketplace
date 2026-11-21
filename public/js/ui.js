@@ -81,7 +81,9 @@ export function dashboardLayout({ title, eyebrow, navigation, active, content })
           ([href, label]) =>
             `<a href="${href}" data-link ${active === href ? 'aria-current="page"' : ''}>${escapeHtml(label)}</a>`,
         )
-        .join('')}</nav>
+        .join(
+          '',
+        )}<button class="sidebar-action" type="button" data-action="logout">Sign out</button></nav>
       <a class="sidebar-shop" href="/shop" data-link>Browse the shop</a>
     </aside>
     <section class="dashboard-main"><div class="dashboard-heading"><p class="eyebrow">${escapeHtml(eyebrow)}</p><h1>${escapeHtml(title)}</h1></div>${content}</section>

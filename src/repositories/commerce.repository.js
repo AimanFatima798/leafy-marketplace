@@ -325,6 +325,67 @@ export function createCommerceRepository(database) {
       return { ...orders[0], items, history };
     },
 
+    async cancelOrder(userId, orderId) {
+      const connection = await database.getConnection();
+      try {
+        await connection.beginTransaction();
+        const [orders] = await connection.execute(
+          'SELECT id, order_number FROM orders WHERE id = ? AND user_id = ? LIMIT 1 FOR UPDATE',
+          [orderId, userId],
+        );
+        if (!orders[0]) {
+          await connection.rollback();
+          return { error: 'not_found' };
+        }
+        const [items] = await connection.execute(
+          `SELECT id, plant_id, nursery_id, quantity, status
+           FROM order_items WHERE order_id = ? ORDER BY id FOR UPDATE`,
+          [orderId],
+        );
+        if (items.some((item) => item.status !== 'pending')) {
+          await connection.rollback();
+          return { error: 'not_cancellable' };
+        }
+        for (const item of items) {
+          await connection.execute("UPDATE order_items SET status = 'cancelled' WHERE id = ?", [
+            item.id,
+          ]);
+          if (item.plant_id) {
+            await connection.execute(
+              'UPDATE plants SET stock_quantity = stock_quantity + ? WHERE id = ?',
+              [item.quantity, item.plant_id],
+            );
+          }
+          await connection.execute(
+            `INSERT INTO order_item_status_history
+               (order_item_id, old_status, new_status, changed_by, note)
+             VALUES (?, 'pending', 'cancelled', ?, 'Cancelled by customer')`,
+            [item.id, userId],
+          );
+          await connection.execute(
+            `INSERT INTO notifications (user_id, type, title, body, resource_type, resource_id)
+             SELECT owner_user_id, 'order_cancelled', 'Order item cancelled', ?, 'order', ?
+             FROM nurseries WHERE id = ?`,
+            [
+              `A customer cancelled an item in order ${orders[0].order_number}.`,
+              orderId,
+              item.nursery_id,
+            ],
+          );
+        }
+        await connection.execute("UPDATE orders SET payment_status = 'cancelled' WHERE id = ?", [
+          orderId,
+        ]);
+        await connection.commit();
+        return { id: orderId, status: 'cancelled' };
+      } catch (error) {
+        await connection.rollback();
+        throw error;
+      } finally {
+        connection.release();
+      }
+    },
+
     async listNurseryOrderItems(nurseryId, status, pagination) {
       const statusCondition = status ? 'AND oi.status = ?' : '';
       const parameters = status ? [nurseryId, status] : [nurseryId];

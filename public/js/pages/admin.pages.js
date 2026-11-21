@@ -12,6 +12,8 @@ const navigation = [
   ['/admin', 'Overview'],
   ['/admin/nurseries', 'Nurseries'],
   ['/admin/categories', 'Categories'],
+  ['/admin/plants', 'Plant moderation'],
+  ['/admin/orders', 'Orders'],
   ['/admin/users', 'Users'],
   ['/admin/reports', 'Reports'],
 ];
@@ -73,6 +75,34 @@ export async function adminUsersPage(url) {
       'User management',
       '/admin/users',
       `<div class="results-toolbar"><p>${meta.total} account${meta.total === 1 ? '' : 's'}</p><form action="/admin/users" data-navigation-form><label>Role<select name="role"><option value="">All roles</option>${['customer', 'nursery_owner', 'admin'].map((value) => `<option value="${value}" ${value === role ? 'selected' : ''}>${value.replace('_', ' ')}</option>`).join('')}</select></label></form></div><section class="dashboard-card responsive-table"><table><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Joined</th><th>Action</th></tr></thead><tbody>${data.map((user) => `<tr><td><strong>${escapeHtml(user.name)}</strong><small>${escapeHtml(user.email)}</small></td><td>${escapeHtml(user.role.replace('_', ' '))}</td><td>${statusChip(user.status)}</td><td>${formatDate(user.created_at)}</td><td>${user.role === 'admin' ? 'Protected' : `<button class="btn btn-sm btn-outline-dark" data-action="user-status" data-user-id="${user.id}" data-status="${user.status}">${user.status === 'active' ? 'Suspend' : 'Reactivate'}</button>`}</td></tr>`).join('')}</tbody></table></section>`,
+    ),
+  };
+}
+
+export async function adminPlantsPage(url) {
+  const status = url.searchParams.get('status') || '';
+  const { data, meta } = await api(`/admin/plants?pageSize=50${status ? `&status=${status}` : ''}`);
+  return {
+    title: 'Plant moderation',
+    html: layout(
+      'Plant moderation',
+      '/admin/plants',
+      `<div class="results-toolbar"><p>${meta.total} listing${meta.total === 1 ? '' : 's'}</p><form action="/admin/plants" data-navigation-form><label>Status<select name="status"><option value="">All statuses</option>${['draft', 'active', 'archived', 'suspended'].map((value) => `<option value="${value}" ${value === status ? 'selected' : ''}>${value}</option>`).join('')}</select></label></form></div><section class="dashboard-card responsive-table"><table><thead><tr><th>Plant</th><th>Nursery</th><th>Price</th><th>Stock</th><th>Status</th><th>Moderate</th></tr></thead><tbody>${data.map((plant) => `<tr><td><strong>${escapeHtml(plant.name)}</strong><small>${escapeHtml(plant.category_name)}</small></td><td>${escapeHtml(plant.nursery_name)}</td><td>${formatMoney(plant.price, plant.currency)}</td><td>${plant.stock_quantity}</td><td>${statusChip(plant.status)}</td><td><button class="btn btn-sm btn-outline-dark" data-action="plant-status" data-plant-id="${plant.id}" data-status="${plant.status}">${plant.status === 'suspended' ? 'Restore' : 'Suspend'}</button></td></tr>`).join('')}</tbody></table></section>`,
+    ),
+  };
+}
+
+export async function adminOrdersPage(url) {
+  const paymentStatus = url.searchParams.get('paymentStatus') || '';
+  const { data, meta } = await api(
+    `/admin/orders?pageSize=50${paymentStatus ? `&paymentStatus=${paymentStatus}` : ''}`,
+  );
+  return {
+    title: 'Order monitoring',
+    html: layout(
+      'Order monitoring',
+      '/admin/orders',
+      `<div class="results-toolbar"><p>${meta.total} order${meta.total === 1 ? '' : 's'}</p><form action="/admin/orders" data-navigation-form><label>Payment status<select name="paymentStatus"><option value="">All payment states</option>${['pending', 'demo_paid', 'paid', 'cancelled'].map((value) => `<option value="${value}" ${value === paymentStatus ? 'selected' : ''}>${value.replace('_', ' ')}</option>`).join('')}</select></label></form></div><section class="dashboard-card responsive-table"><table><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Fulfilment</th><th>Payment</th><th>Total</th><th>Placed</th></tr></thead><tbody>${data.map((order) => `<tr><td><strong>${escapeHtml(order.order_number)}</strong></td><td>${escapeHtml(order.customer_name)}<small>${escapeHtml(order.customer_email)}</small></td><td>${order.item_count}</td><td>${statusChip(order.status)}</td><td>${statusChip(order.payment_status)}<small>${escapeHtml(order.payment_method.toUpperCase())}</small></td><td>${formatMoney(order.total_amount, order.currency)}</td><td>${formatDate(order.created_at)}</td></tr>`).join('')}</tbody></table></section>`,
     ),
   };
 }

@@ -1,6 +1,7 @@
 import { ApplicationError } from '../lib/application-error.js';
 import { paginationMeta } from '../lib/pagination.js';
 import { createUniqueSlug } from '../lib/slug.js';
+import { deriveOrderStatus } from '../lib/order-status.js';
 
 function serializeIds(value) {
   const result = { ...value };
@@ -95,6 +96,30 @@ export function createAdminService(repository) {
         });
       }
       return serializeIds(result);
+    },
+    async listPlants(filters, pagination) {
+      const result = await repository.listPlants({ ...filters, ...pagination });
+      return {
+        items: result.items.map((plant) => ({
+          ...serializeIds(plant),
+          price: String(plant.price),
+          stock_quantity: Number(plant.stock_quantity),
+        })),
+        meta: paginationMeta({ ...pagination, total: result.total }),
+      };
+    },
+    async listOrders(filters, pagination) {
+      const result = await repository.listOrders({ ...filters, ...pagination });
+      return {
+        items: result.items.map((order) => ({
+          ...serializeIds(order),
+          total_amount: String(order.total_amount),
+          item_count: Number(order.item_count),
+          status: deriveOrderStatus(order.item_statuses.split(',')),
+          item_statuses: undefined,
+        })),
+        meta: paginationMeta({ ...pagination, total: result.total }),
+      };
     },
     async reports() {
       const result = await repository.reports();

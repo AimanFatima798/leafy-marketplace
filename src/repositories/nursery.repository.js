@@ -12,6 +12,21 @@ export function createNurseryRepository(database) {
       return rows[0] ?? null;
     },
 
+    async updateProfile(nurseryId, updates) {
+      const columns = {
+        name: 'name',
+        description: 'description',
+        contactPhone: 'contact_phone',
+        serviceArea: 'service_area',
+      };
+      const entries = Object.entries(updates).filter(([key]) => columns[key]);
+      const [result] = await database.execute(
+        `UPDATE nurseries SET ${entries.map(([key]) => `${columns[key]} = ?`).join(', ')} WHERE id = ?`,
+        [...entries.map(([, value]) => value), nurseryId],
+      );
+      return result.affectedRows > 0;
+    },
+
     async listPlants(nurseryId, pagination) {
       const [rows] = await database.execute(
         `SELECT p.id, p.slug, p.name, p.price, p.currency, p.stock_quantity,

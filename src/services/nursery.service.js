@@ -27,6 +27,16 @@ export function createNurseryService(repository) {
       }
       return { ...profile, id: String(profile.id) };
     },
+    async updateProfile(nurseryId, updates) {
+      if (!(await repository.updateProfile(nurseryId, updates))) {
+        throw new ApplicationError({
+          code: 'NURSERY_NOT_FOUND',
+          message: 'Nursery profile not found.',
+          status: 404,
+        });
+      }
+      return this.profile(nurseryId);
+    },
     async listPlants(nurseryId, pagination) {
       const result = await repository.listPlants(nurseryId, pagination);
       return {

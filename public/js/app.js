@@ -29,7 +29,9 @@ import {
 import {
   adminCategoriesPage,
   adminNurseriesPage,
+  adminOrdersPage,
   adminOverviewPage,
+  adminPlantsPage,
   adminReportsPage,
   adminUsersPage,
 } from './pages/admin.pages.js';
@@ -68,6 +70,8 @@ const routes = [
   [/^\/admin$/, () => adminOverviewPage()],
   [/^\/admin\/nurseries$/, (url) => adminNurseriesPage(url)],
   [/^\/admin\/categories$/, () => adminCategoriesPage()],
+  [/^\/admin\/plants$/, (url) => adminPlantsPage(url)],
+  [/^\/admin\/orders$/, (url) => adminOrdersPage(url)],
   [/^\/admin\/users$/, (url) => adminUsersPage(url)],
   [/^\/admin\/reports$/, () => adminReportsPage()],
 ];
@@ -343,6 +347,18 @@ async function handleForm(event) {
         toast('Plant listing saved.');
         return navigate('/nursery/plants', true);
       }
+      case 'nursery-profile':
+        await api('/nursery/profile', {
+          method: 'PATCH',
+          body: {
+            name: values.name,
+            description: values.description,
+            contactPhone: values.contactPhone,
+            serviceArea: values.serviceArea,
+          },
+        });
+        feedback(form, 'Nursery profile saved.', 'success');
+        break;
       case 'fulfilment':
         await api(`/nursery/order-items/${form.dataset.itemId}`, {
           method: 'PATCH',
@@ -412,6 +428,12 @@ async function handleAction(event) {
       toast('Item removed.');
       return render();
     }
+    if (action === 'cancel-order') {
+      if (!window.confirm('Cancel this order and return all items to stock?')) return;
+      await api(`/orders/${button.dataset.orderId}/cancel`, { method: 'POST' });
+      toast('Order cancelled.');
+      return render();
+    }
     if (action === 'complete-reminder') {
       await api(`/reminders/${button.dataset.reminderId}/complete`, {
         method: 'POST',
@@ -438,6 +460,13 @@ async function handleAction(event) {
       await api(`/admin/users/${button.dataset.userId}`, {
         method: 'PATCH',
         body: { status: button.dataset.status === 'active' ? 'suspended' : 'active' },
+      });
+      return render();
+    }
+    if (action === 'plant-status') {
+      await api(`/admin/plants/${button.dataset.plantId}`, {
+        method: 'PATCH',
+        body: { status: button.dataset.status === 'suspended' ? 'active' : 'suspended' },
       });
       return render();
     }
