@@ -39,7 +39,7 @@ const updatePlantSchema = z
   )
   .refine((value) => Object.keys(value).length > 0, 'At least one field must be changed');
 
-export function createNurseryRouter({ service }) {
+export function createNurseryRouter({ service, commerceService }) {
   const router = Router();
   router.use(requireRole('nursery_owner'));
 
@@ -85,6 +85,54 @@ export function createNurseryRouter({ service }) {
         updatePlantSchema.parse(request.body),
       );
       sendSuccess(response, plant);
+    }),
+  );
+
+  router.get(
+    '/order-items',
+    requireApprovedNursery,
+    asyncHandler(async (request, response) => {
+      const { status } = z
+        .object({
+          status: z
+            .enum(['pending', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled'])
+            .optional(),
+        })
+        .parse(request.query);
+      const pagination = parsePagination(request.query);
+      const result = await commerceService.listNurseryOrderItems(
+        request.identity.nursery.id,
+        status,
+        pagination,
+      );
+      sendSuccess(response, result.items, 200, result.meta);
+    }),
+  );
+
+  router.patch(
+    '/order-items/:id',
+    requireApprovedNursery,
+    asyncHandler(async (request, response) => {
+      const itemId = z
+        .string()
+        .regex(/^[1-9][0-9]*$/)
+        .parse(request.params.id);
+      const update = z
+        .object({
+          status: z.enum(['confirmed', 'packed', 'shipped', 'delivered', 'cancelled']),
+          note: z.string().trim().max(500).optional(),
+        })
+        .parse(request.body);
+      sendSuccess(
+        response,
+        await commerceService.updateOrderItemStatus({
+          nurseryId: request.identity.nursery.id,
+          itemId,
+          nextStatus: update.status,
+          note: update.note,
+          actorId: request.identity.id,
+        }),
+      );
     }),
   );
   return router;

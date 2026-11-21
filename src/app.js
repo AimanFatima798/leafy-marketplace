@@ -11,10 +11,12 @@ import { createAuthRepository } from './repositories/auth.repository.js';
 import { createCatalogueRepository } from './repositories/catalogue.repository.js';
 import { createNurseryRepository } from './repositories/nursery.repository.js';
 import { createAdminRepository } from './repositories/admin.repository.js';
+import { createCommerceRepository } from './repositories/commerce.repository.js';
 import { createAuthService } from './services/auth.service.js';
 import { createCatalogueService } from './services/catalogue.service.js';
 import { createNurseryService } from './services/nursery.service.js';
 import { createAdminService } from './services/admin.service.js';
+import { createCommerceService } from './services/commerce.service.js';
 import { createMailService } from './services/mail.service.js';
 import { createAuthenticationMiddleware } from './middleware/authentication.js';
 import { csrfProtection } from './middleware/csrf.js';
@@ -22,6 +24,7 @@ import { createAuthRouter } from './routes/auth.routes.js';
 import { createCatalogueRouter } from './routes/catalogue.routes.js';
 import { createNurseryRouter } from './routes/nursery.routes.js';
 import { createAdminRouter } from './routes/admin.routes.js';
+import { createCommerceRouter } from './routes/commerce.routes.js';
 import { createHealthRouter } from './routes/health.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 
@@ -45,6 +48,8 @@ export function createApp({ environment, database, logger, overrides = {} }) {
     overrides.nurseryService ?? createNurseryService(createNurseryRepository(database));
   const adminService =
     overrides.adminService ?? createAdminService(createAdminRepository(database));
+  const commerceService =
+    overrides.commerceService ?? createCommerceService(createCommerceRepository(database));
 
   if (environment.TRUST_PROXY) {
     app.set('trust proxy', 1);
@@ -122,8 +127,9 @@ export function createApp({ environment, database, logger, overrides = {} }) {
   app.use('/api/v1/health', createHealthRouter({ database }));
   app.use('/api/v1/auth', createAuthRouter({ authService }));
   app.use('/api/v1/plants', createCatalogueRouter({ service: catalogueService }));
-  app.use('/api/v1/nursery', createNurseryRouter({ service: nurseryService }));
+  app.use('/api/v1/nursery', createNurseryRouter({ service: nurseryService, commerceService }));
   app.use('/api/v1/admin', createAdminRouter({ service: adminService }));
+  app.use('/api/v1', createCommerceRouter({ service: commerceService }));
 
   app.use('/api', notFoundHandler);
   app.get('/{*splat}', (_request, response) => {
