@@ -58,3 +58,28 @@ export function requireRole(...roles) {
     return next();
   };
 }
+
+export function requireApprovedNursery(request, _response, next) {
+  if (!request.identity) {
+    return requireAuthentication(request, _response, next);
+  }
+  if (request.identity.role !== 'nursery_owner') {
+    return next(
+      new ApplicationError({
+        code: 'ACCESS_DENIED',
+        message: 'A nursery-owner account is required.',
+        status: 403,
+      }),
+    );
+  }
+  if (request.identity.nursery?.status !== 'approved') {
+    return next(
+      new ApplicationError({
+        code: 'NURSERY_NOT_APPROVED',
+        message: 'Your nursery must be approved before you can perform this action.',
+        status: 403,
+      }),
+    );
+  }
+  return next();
+}

@@ -1,0 +1,232 @@
+export function createAdminRepository(database) {
+  return {
+    async listNurseries({ status, search, pageSize, offset }) {
+      const conditions = [];
+      const parameters = [];
+      if (status) {
+        conditions.push('n.approval_status = ?');
+        parameters.push(status);
+      }
+      if (search) {
+        conditions.push('(n.name LIKE ? OR u.email LIKE ?)');
+        parameters.push(`%${search}%`, `%${search}%`);
+      }
+      const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+      const [items] = await database.execute(
+        `SELECT n.id, n.name, n.slug, n.description, n.contact_phone, n.service_area,
+                n.approval_status, n.rejection_reason, n.reviewed_at, n.created_at,
+                u.id AS owner_id, u.name AS owner_name, u.email AS owner_email
+         FROM nurseries n
+         INNER JOIN users u ON u.id = n.owner_user_id
+         ${where}
+         ORDER BY n.created_at DESC, n.id DESC
+         LIMIT ? OFFSET ?`,
+        [...parameters, pageSize, offset],
+      );
+      const [countRows] = await database.execute(
+        `SELECT COUNT(*) AS total
+         FROM nurseries n
+         INNER JOIN users u ON u.id = n.owner_user_id
+         ${where}`,
+        parameters,
+      );
+      return { items, total: Number(countRows[0].total) };
+    },
+
+    async reviewNursery({ nurseryId, decision, reason, reviewerId, ipAddress }) {
+      const connection = await database.getConnection();
+      try {
+        await connection.beginTransaction();
+        const [rows] = await connection.execute(
+          `SELECT n.id, n.owner_user_id, n.approval_status, n.name
+           FROM nurseries n
+           WHERE n.id = ?
+           LIMIT 1
+           FOR UPDATE`,
+          [nurseryId],
+        );
+        const nursery = rows[0];
+        if (!nursery) {
+          await connection.rollback();
+          return null;
+        }
+        await connection.execute(
+          `UPDATE nurseries
+           SET approval_status = ?, rejection_reason = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP(3)
+           WHERE id = ?`,
+          [decision, reason ?? null, reviewerId, nurseryId],
+        );
+        await connection.execute(
+          `INSERT INTO notifications (user_id, type, title, body, resource_type, resource_id)
+           VALUES (?, 'nursery_review', ?, ?, 'nursery', ?)`,
+          [
+            nursery.owner_user_id,
+            decision === 'approved' ? 'Your nursery was approved' : 'Nursery application update',
+            decision === 'approved'
+              ? `${nursery.name} can now publish plant listings.`
+              : `Your application for ${nursery.name} was not approved. ${reason}`,
+            nurseryId,
+          ],
+        );
+        await connection.execute(
+          `INSERT INTO audit_logs
+             (actor_user_id, action, entity_type, entity_id, metadata, ip_address)
+           VALUES (?, 'nursery.review', 'nursery', ?, ?, ?)`,
+          [
+            reviewerId,
+            nurseryId,
+            JSON.stringify({ from: nursery.approval_status, to: decision }),
+            ipAddress,
+          ],
+        );
+        await connection.commit();
+        return { id: nurseryId, status: decision };
+      } catch (error) {
+        await connection.rollback();
+        throw error;
+      } finally {
+        connection.release();
+      }
+    },
+
+    async listCategories() {
+      const [rows] = await database.execute(
+        `SELECT c.id, c.name, c.slug, c.description, c.is_active, c.created_at,
+                COUNT(p.id) AS plant_count
+         FROM categories c
+         LEFT JOIN plants p ON p.category_id = c.id
+         GROUP BY c.id
+         ORDER BY c.name`,
+      );
+      return rows;
+    },
+
+    async createCategory({ name, slug, description }) {
+      const [result] = await database.execute(
+        'INSERT INTO categories (name, slug, description) VALUES (?, ?, ?)',
+        [name, slug, description ?? null],
+      );
+      return { id: result.insertId, name, slug, description: description ?? null, is_active: 1 };
+    },
+
+    async updateCategory(categoryId, updates) {
+      const columns = { name: 'name', description: 'description', isActive: 'is_active' };
+      const entries = Object.entries(updates).filter(([key]) => columns[key]);
+      const [result] = await database.execute(
+        `UPDATE categories SET ${entries.map(([key]) => `${columns[key]} = ?`).join(', ')} WHERE id = ?`,
+        [...entries.map(([, value]) => value), categoryId],
+      );
+      return result.affectedRows > 0;
+    },
+
+    async listUsers({ role, status, search, pageSize, offset }) {
+      const conditions = [];
+      const parameters = [];
+      if (role) {
+        conditions.push('role = ?');
+        parameters.push(role);
+      }
+      if (status) {
+        conditions.push('status = ?');
+        parameters.push(status);
+      }
+      if (search) {
+        conditions.push('(name LIKE ? OR email LIKE ?)');
+        parameters.push(`%${search}%`, `%${search}%`);
+      }
+      const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+      const [items] = await database.execute(
+        `SELECT id, name, email, role, status, created_at
+         FROM users ${where}
+         ORDER BY created_at DESC, id DESC
+         LIMIT ? OFFSET ?`,
+        [...parameters, pageSize, offset],
+      );
+      const [countRows] = await database.execute(
+        `SELECT COUNT(*) AS total FROM users ${where}`,
+        parameters,
+      );
+      return { items, total: Number(countRows[0].total) };
+    },
+
+    async updateUserStatus({ userId, status, actorId, ipAddress }) {
+      const connection = await database.getConnection();
+      try {
+        await connection.beginTransaction();
+        const [rows] = await connection.execute(
+          'SELECT id, status FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+          [userId],
+        );
+        const user = rows[0];
+        if (!user) {
+          await connection.rollback();
+          return null;
+        }
+        await connection.execute('UPDATE users SET status = ? WHERE id = ?', [status, userId]);
+        if (status === 'suspended') {
+          await connection.execute(
+            `UPDATE sessions SET revoked_at = CURRENT_TIMESTAMP(3)
+             WHERE user_id = ? AND revoked_at IS NULL`,
+            [userId],
+          );
+        }
+        await connection.execute(
+          `INSERT INTO audit_logs
+             (actor_user_id, action, entity_type, entity_id, metadata, ip_address)
+           VALUES (?, 'user.status_changed', 'user', ?, ?, ?)`,
+          [actorId, userId, JSON.stringify({ from: user.status, to: status }), ipAddress],
+        );
+        await connection.commit();
+        return { id: userId, status };
+      } catch (error) {
+        await connection.rollback();
+        throw error;
+      } finally {
+        connection.release();
+      }
+    },
+
+    async moderatePlant({ plantId, status, actorId, ipAddress }) {
+      const connection = await database.getConnection();
+      try {
+        await connection.beginTransaction();
+        const [rows] = await connection.execute(
+          'SELECT id, status, nursery_id FROM plants WHERE id = ? LIMIT 1 FOR UPDATE',
+          [plantId],
+        );
+        const plant = rows[0];
+        if (!plant) {
+          await connection.rollback();
+          return null;
+        }
+        await connection.execute('UPDATE plants SET status = ? WHERE id = ?', [status, plantId]);
+        await connection.execute(
+          `INSERT INTO audit_logs
+             (actor_user_id, action, entity_type, entity_id, metadata, ip_address)
+           VALUES (?, 'plant.moderated', 'plant', ?, ?, ?)`,
+          [actorId, plantId, JSON.stringify({ from: plant.status, to: status }), ipAddress],
+        );
+        await connection.commit();
+        return { id: plantId, status };
+      } catch (error) {
+        await connection.rollback();
+        throw error;
+      } finally {
+        connection.release();
+      }
+    },
+
+    async reports() {
+      const [rows] = await database.query(
+        `SELECT
+           (SELECT COUNT(*) FROM users WHERE role = 'customer' AND status = 'active') AS customers,
+           (SELECT COUNT(*) FROM nurseries WHERE approval_status = 'approved') AS approved_nurseries,
+           (SELECT COUNT(*) FROM plants WHERE status = 'active') AS active_products,
+           (SELECT COUNT(*) FROM orders) AS orders,
+           (SELECT COALESCE(SUM(unit_price_snapshot * quantity), 0)
+              FROM order_items WHERE status = 'delivered') AS completed_sales`,
+      );
+      return rows[0];
+    },
+  };
+}

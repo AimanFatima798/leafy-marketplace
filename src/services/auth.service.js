@@ -1,20 +1,10 @@
 import bcrypt from 'bcryptjs';
 import { ApplicationError } from '../lib/application-error.js';
 import { createOpaqueToken, hashToken } from '../lib/security.js';
+import { createUniqueSlug } from '../lib/slug.js';
 
 const PASSWORD_HASH_ROUNDS = 12;
 const RESET_TOKEN_TTL_MINUTES = 30;
-
-function createSlug(value) {
-  const base = value
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 150);
-  return `${base || 'nursery'}-${createOpaqueToken(6).toLowerCase()}`;
-}
 
 function publicIdentity(identity) {
   return {
@@ -45,7 +35,7 @@ export function createAuthService({ repository, mailService, environment }) {
                 user: { name: input.name, email: input.email, passwordHash },
                 nursery: {
                   name: input.nursery.name,
-                  slug: createSlug(input.nursery.name),
+                  slug: createUniqueSlug(input.nursery.name),
                   description: input.nursery.description,
                   contactPhone: input.nursery.contactPhone,
                   serviceArea: input.nursery.serviceArea,

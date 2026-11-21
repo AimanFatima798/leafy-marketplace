@@ -1,0 +1,161 @@
+export function createNurseryRepository(database) {
+  return {
+    async getProfile(nurseryId) {
+      const [rows] = await database.execute(
+        `SELECT id, name, slug, description, contact_phone, service_area, approval_status,
+                rejection_reason, reviewed_at, created_at
+         FROM nurseries
+         WHERE id = ?
+         LIMIT 1`,
+        [nurseryId],
+      );
+      return rows[0] ?? null;
+    },
+
+    async listPlants(nurseryId, pagination) {
+      const [rows] = await database.execute(
+        `SELECT p.id, p.slug, p.name, p.price, p.currency, p.stock_quantity,
+                p.low_stock_threshold, p.plant_type, p.light_level, p.status,
+                p.is_featured, p.created_at, p.updated_at,
+                c.id AS category_id, c.name AS category_name,
+                (SELECT pi.image_url FROM plant_images pi WHERE pi.plant_id = p.id ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url
+         FROM plants p
+         INNER JOIN categories c ON c.id = p.category_id
+         WHERE p.nursery_id = ?
+         ORDER BY p.created_at DESC, p.id DESC
+         LIMIT ? OFFSET ?`,
+        [nurseryId, pagination.pageSize, pagination.offset],
+      );
+      const [countRows] = await database.execute(
+        'SELECT COUNT(*) AS total FROM plants WHERE nursery_id = ?',
+        [nurseryId],
+      );
+      return { items: rows, total: Number(countRows[0].total) };
+    },
+
+    async findOwnedPlant(nurseryId, plantId, connection = database) {
+      const [rows] = await connection.execute(
+        `SELECT id, nursery_id, category_id, slug, name, price, currency, stock_quantity,
+                low_stock_threshold, description, plant_type, light_level, soil_info,
+                care_info, status, is_featured, created_at, updated_at
+         FROM plants
+         WHERE id = ? AND nursery_id = ?
+         LIMIT 1`,
+        [plantId, nurseryId],
+      );
+      return rows[0] ?? null;
+    },
+
+    async createPlant(nurseryId, plant) {
+      const connection = await database.getConnection();
+      try {
+        await connection.beginTransaction();
+        const [categoryRows] = await connection.execute(
+          'SELECT id FROM categories WHERE id = ? AND is_active = TRUE LIMIT 1',
+          [plant.categoryId],
+        );
+        if (!categoryRows[0]) {
+          await connection.rollback();
+          return null;
+        }
+        const [result] = await connection.execute(
+          `INSERT INTO plants
+             (nursery_id, category_id, slug, name, price, currency, stock_quantity,
+              low_stock_threshold, description, plant_type, light_level, soil_info,
+              care_info, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            nurseryId,
+            plant.categoryId,
+            plant.slug,
+            plant.name,
+            plant.price,
+            plant.currency,
+            plant.stockQuantity,
+            plant.lowStockThreshold,
+            plant.description,
+            plant.plantType,
+            plant.lightLevel,
+            plant.soilInfo,
+            plant.careInfo,
+            plant.status,
+          ],
+        );
+        for (const [index, image] of plant.images.entries()) {
+          await connection.execute(
+            `INSERT INTO plant_images (plant_id, image_url, alt_text, sort_order)
+             VALUES (?, ?, ?, ?)`,
+            [result.insertId, image.url, image.altText, index],
+          );
+        }
+        await connection.commit();
+        return this.findOwnedPlant(nurseryId, result.insertId);
+      } catch (error) {
+        await connection.rollback();
+        throw error;
+      } finally {
+        connection.release();
+      }
+    },
+
+    async updatePlant(nurseryId, plantId, updates) {
+      const columns = {
+        categoryId: 'category_id',
+        name: 'name',
+        price: 'price',
+        stockQuantity: 'stock_quantity',
+        lowStockThreshold: 'low_stock_threshold',
+        description: 'description',
+        plantType: 'plant_type',
+        lightLevel: 'light_level',
+        soilInfo: 'soil_info',
+        careInfo: 'care_info',
+        status: 'status',
+      };
+      const entries = Object.entries(updates).filter(([key]) => columns[key]);
+      const connection = await database.getConnection();
+      try {
+        await connection.beginTransaction();
+        const existing = await this.findOwnedPlant(nurseryId, plantId, connection);
+        if (!existing) {
+          await connection.rollback();
+          return null;
+        }
+        if (updates.categoryId) {
+          const [categoryRows] = await connection.execute(
+            'SELECT id FROM categories WHERE id = ? AND is_active = TRUE LIMIT 1',
+            [updates.categoryId],
+          );
+          if (!categoryRows[0]) {
+            await connection.rollback();
+            return { invalidCategory: true };
+          }
+        }
+        if (entries.length > 0) {
+          await connection.execute(
+            `UPDATE plants SET ${entries.map(([key]) => `${columns[key]} = ?`).join(', ')}
+             WHERE id = ? AND nursery_id = ?`,
+            [...entries.map(([, value]) => value), plantId, nurseryId],
+          );
+        }
+        if (updates.images) {
+          await connection.execute('DELETE FROM plant_images WHERE plant_id = ?', [plantId]);
+          for (const [index, image] of updates.images.entries()) {
+            await connection.execute(
+              `INSERT INTO plant_images (plant_id, image_url, alt_text, sort_order)
+               VALUES (?, ?, ?, ?)`,
+              [plantId, image.url, image.altText, index],
+            );
+          }
+        }
+        await connection.commit();
+        return this.findOwnedPlant(nurseryId, plantId);
+      } catch (error) {
+        await connection.rollback();
+        throw error;
+      } finally {
+        connection.release();
+      }
+    },
+  };
+}

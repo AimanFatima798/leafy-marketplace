@@ -1,0 +1,110 @@
+import { ApplicationError } from '../lib/application-error.js';
+import { paginationMeta } from '../lib/pagination.js';
+import { createUniqueSlug } from '../lib/slug.js';
+
+function serializeIds(value) {
+  const result = { ...value };
+  for (const key of ['id', 'owner_id']) {
+    if (result[key] !== undefined) result[key] = String(result[key]);
+  }
+  if (result.plant_count !== undefined) result.plant_count = Number(result.plant_count);
+  return result;
+}
+
+export function createAdminService(repository) {
+  return {
+    async listNurseries(filters, pagination) {
+      const result = await repository.listNurseries({ ...filters, ...pagination });
+      return {
+        items: result.items.map(serializeIds),
+        meta: paginationMeta({ ...pagination, total: result.total }),
+      };
+    },
+    async reviewNursery(input) {
+      const result = await repository.reviewNursery(input);
+      if (!result) {
+        throw new ApplicationError({
+          code: 'NURSERY_NOT_FOUND',
+          message: 'Nursery application not found.',
+          status: 404,
+        });
+      }
+      return serializeIds(result);
+    },
+    async listCategories() {
+      return (await repository.listCategories()).map(serializeIds);
+    },
+    async createCategory(input) {
+      try {
+        return serializeIds(
+          await repository.createCategory({ ...input, slug: createUniqueSlug(input.name) }),
+        );
+      } catch (error) {
+        if (error?.code === 'ER_DUP_ENTRY') {
+          throw new ApplicationError({
+            code: 'CATEGORY_EXISTS',
+            message: 'A category with this name already exists.',
+            status: 409,
+          });
+        }
+        throw error;
+      }
+    },
+    async updateCategory(categoryId, updates) {
+      if (!(await repository.updateCategory(categoryId, updates))) {
+        throw new ApplicationError({
+          code: 'CATEGORY_NOT_FOUND',
+          message: 'Category not found.',
+          status: 404,
+        });
+      }
+      return { id: String(categoryId), ...updates };
+    },
+    async listUsers(filters, pagination) {
+      const result = await repository.listUsers({ ...filters, ...pagination });
+      return {
+        items: result.items.map(serializeIds),
+        meta: paginationMeta({ ...pagination, total: result.total }),
+      };
+    },
+    async updateUserStatus(input) {
+      if (String(input.userId) === String(input.actorId)) {
+        throw new ApplicationError({
+          code: 'SELF_SUSPENSION_FORBIDDEN',
+          message: 'You cannot change the status of your own admin account.',
+          status: 409,
+        });
+      }
+      const result = await repository.updateUserStatus(input);
+      if (!result) {
+        throw new ApplicationError({
+          code: 'USER_NOT_FOUND',
+          message: 'User not found.',
+          status: 404,
+        });
+      }
+      return serializeIds(result);
+    },
+    async moderatePlant(input) {
+      const result = await repository.moderatePlant(input);
+      if (!result) {
+        throw new ApplicationError({
+          code: 'PLANT_NOT_FOUND',
+          message: 'Plant not found.',
+          status: 404,
+        });
+      }
+      return serializeIds(result);
+    },
+    async reports() {
+      const result = await repository.reports();
+      return {
+        customers: Number(result.customers),
+        approvedNurseries: Number(result.approved_nurseries),
+        activeProducts: Number(result.active_products),
+        orders: Number(result.orders),
+        completedSales: String(result.completed_sales),
+      };
+    },
+  };
+}
