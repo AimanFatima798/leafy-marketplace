@@ -31,7 +31,7 @@ describe('frontend output encoding', () => {
     expect(markup).toContain('&lt;script&gt;');
   });
 
-  it('offers COD first and hosted card payment second without collecting card data', async () => {
+  it('offers COD first and a hosted card handoff without local card inputs', async () => {
     const source = await fs.readFile(
       new URL('../../public/js/pages/customer.pages.js', import.meta.url),
       'utf8',
@@ -42,8 +42,34 @@ describe('frontend output encoding', () => {
     expect(codPosition).toBeGreaterThan(-1);
     expect(cardPosition).toBeGreaterThan(codPosition);
     expect(source).not.toContain('Demo payment');
-    expect(source).not.toMatch(/card.?number|cvv|security.?code/i);
-    expect(source).toContain("PayFast's secure hosted checkout");
+    expect(source).toContain('Cardholder Name');
+    expect(source).toContain('Card Number');
+    expect(source).toContain('Expiry Date');
+    expect(source).toContain('CVV');
+    expect(source).toContain("entered only on PayFast's payment page");
+    expect(source).not.toMatch(/<input[^>]+name=["'](?:cardholder|card.?number|expiry|cvv)/i);
+    expect(source).not.toMatch(/autocomplete=["']cc-/i);
+  });
+
+  it('shows exact verified success and failure messages on card orders', async () => {
+    const source = await fs.readFile(
+      new URL('../../public/js/pages/customer.pages.js', import.meta.url),
+      'utf8',
+    );
+
+    expect(source).toContain('Payment Successful!');
+    expect(source).toContain('Payment Failed. Please try again.');
+    expect(source).toContain("payment_status === 'paid'");
+    expect(source).toContain("payment_status === 'failed'");
+  });
+
+  it('reveals the hosted-card panel and blocks payment when credentials are unavailable', async () => {
+    const source = await fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8');
+
+    expect(source).toContain("form.dataset.cardAvailable === 'true'");
+    expect(source).toContain('cardPanel.hidden = !cardSelected');
+    expect(source).toContain("'Pay Now Securely'");
+    expect(source).toContain("'Card Payment Unavailable'");
   });
 
   it('does not add sensitive card columns to the payment schema', async () => {

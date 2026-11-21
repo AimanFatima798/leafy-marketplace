@@ -181,6 +181,30 @@ function setSubmitting(form, submitting) {
   });
 }
 
+function updateCheckoutPaymentUI(form) {
+  const method = form.elements.paymentMethod?.value;
+  const cardSelected = method === 'card';
+  const cardAvailable = form.dataset.cardAvailable === 'true';
+  const cardPanel = form.querySelector('[data-card-panel]');
+  const submitButton = form.querySelector('[data-checkout-submit]');
+
+  if (cardPanel) cardPanel.hidden = !cardSelected;
+  form.querySelectorAll('[data-payment-choice]').forEach((choice) => {
+    choice.classList.toggle(
+      'payment-choice-selected',
+      choice.querySelector('input')?.checked === true,
+    );
+  });
+  if (submitButton) {
+    submitButton.textContent = cardSelected
+      ? cardAvailable
+        ? 'Pay Now Securely'
+        : 'Card Payment Unavailable'
+      : 'Place Order';
+    submitButton.disabled = cardSelected && !cardAvailable;
+  }
+}
+
 function submitHostedCheckout(checkout) {
   const allowedUrls = new Set([
     'https://ipguat.apps.net.pk/Ecommerce/api/Transaction/PostTransaction',
@@ -277,6 +301,11 @@ async function handleForm(event) {
         if (!['cod', 'card'].includes(values.paymentMethod)) {
           throw new Error(
             'Choose Cash on Delivery or Credit/Debit Card. Refresh the page if an old payment option is still visible.',
+          );
+        }
+        if (values.paymentMethod === 'card' && form.dataset.cardAvailable !== 'true') {
+          throw new Error(
+            'Card payment requires active PayFast merchant credentials. Choose Cash on Delivery or ask the administrator to complete PayFast setup.',
           );
         }
         const { data } = await api('/orders', {
@@ -435,6 +464,7 @@ async function handleForm(event) {
     feedback(form, formError(error));
   } finally {
     setSubmitting(form, false);
+    if (form.dataset.form === 'checkout') updateCheckoutPaymentUI(form);
   }
 }
 
@@ -564,6 +594,10 @@ document.addEventListener('submit', (event) => {
 });
 
 document.addEventListener('change', (event) => {
+  if (event.target.matches('input[name="paymentMethod"]')) {
+    updateCheckoutPaymentUI(event.target.form);
+    return;
+  }
   const form = event.target.closest('form[data-navigation-form]');
   if (form && event.target.matches('select')) form.requestSubmit();
 });

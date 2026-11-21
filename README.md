@@ -123,7 +123,7 @@ The Express application is exported from `src/index.js` for Vercel. The local-on
 
 ## PayFast card payments
 
-Card details are entered only on PayFast's PCI-DSS hosted checkout. Leafy never requests or stores card numbers, expiry dates or CVVs. Visa and Mastercard are presented when PayFast enables those schemes for the merchant account.
+Card details are entered only on PayFast's PCI-DSS hosted checkout. Leafy never requests or stores card numbers, expiry dates or CVVs. Visa and Mastercard are presented when PayFast enables those schemes for the merchant account. PayFast's public integration documentation uses a form POST redirect to Web Checkout rather than a documented hosted-fields JavaScript SDK, so Leafy displays a secure handoff preview and does not render local card inputs.
 
 Start with a PayFast merchant sandbox account and obtain the values below from PayFast onboarding. Add them only to `.env` locally or to encrypted deployment environment variables; never commit them:
 

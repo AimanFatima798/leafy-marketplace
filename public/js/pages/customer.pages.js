@@ -82,6 +82,22 @@ export async function cartPage() {
   return { title: 'Your cart', html: layout('Shopping cart', '/customer/cart', content) };
 }
 
+function paymentOptions(paymentConfig) {
+  const cardAvailable = paymentConfig.cardAvailable;
+  const modeLabel = cardAvailable
+    ? paymentConfig.mode === 'sandbox'
+      ? 'Sandbox test mode'
+      : 'Live payment'
+    : 'Setup required';
+  const configurationNotice = cardAvailable
+    ? paymentConfig.mode === 'sandbox'
+      ? '<div class="payment-notice payment-notice-test" role="status"><strong>Test payment</strong><span>No real charge will be made in PayFast sandbox.</span></div>'
+      : '<div class="payment-notice" role="status"><strong>Secure live payment</strong><span>PayFast will process the card payment on its hosted checkout.</span></div>'
+    : `<div class="payment-notice payment-notice-setup" role="status"><strong>Card payment is not configured</strong><span>${escapeHtml(paymentConfig.message)} The administrator must provide PAYFAST_MERCHANT_ID, PAYFAST_MERCHANT_NAME, PAYFAST_SECURED_KEY and PAYFAST_RESPONSE_SECRET.</span></div>`;
+
+  return `<fieldset class="payment-options"><legend>Payment method</legend><label class="payment-choice payment-choice-selected" data-payment-choice><input type="radio" name="paymentMethod" value="cod" checked><span><strong>Cash on Delivery</strong><small>Pay when your order arrives. The payment remains pending until fulfilment.</small></span></label><label class="payment-choice" data-payment-choice><input type="radio" name="paymentMethod" value="card"><span><strong>Credit/Debit Card <span class="payment-mode">${escapeHtml(modeLabel)}</span></strong><small>Pay securely with Visa or Mastercard where enabled for the merchant.</small></span></label><section class="hosted-card-panel" data-card-panel hidden aria-labelledby="secure-card-title"><div class="hosted-card-heading"><div><p class="eyebrow">PCI-compliant hosted checkout</p><h3 id="secure-card-title">Your card details stay with PayFast</h3></div><span class="secure-payment-mark" aria-label="Secure payment">Secure</span></div><p>After you click Pay Now Securely, Leafy creates a pending order and redirects you to PayFast. The following details are entered only on PayFast's payment page—never into Leafy.</p><div class="hosted-field-grid" aria-label="Card details entered on PayFast"><div class="hosted-field-preview"><span>Cardholder Name</span><small>Entered securely on PayFast</small></div><div class="hosted-field-preview"><span>Card Number</span><small>•••• •••• •••• ••••</small></div><div class="hosted-field-preview"><span>Expiry Date</span><small>MM / YY</small></div><div class="hosted-field-preview"><span>CVV</span><small>Never stored by Leafy</small></div></div>${configurationNotice}</section></fieldset>`;
+}
+
 export async function checkoutPage() {
   const [{ data: cart }, { data: profile }, { data: paymentConfig }] = await Promise.all([
     api('/cart'),
@@ -102,14 +118,12 @@ export async function checkoutPage() {
       ),
     };
   const address = profile.address ?? {};
-  const cardDisabled = !paymentConfig.cardAvailable;
-  const cardMode = paymentConfig.mode === 'sandbox' ? 'Sandbox' : 'Live';
   return {
     title: 'Checkout',
     html: layout(
       'Checkout',
       '/customer/cart',
-      `<div class="checkout-layout"><form class="dashboard-card surface-form" data-form="checkout"><h2>Delivery details</h2><div class="form-grid"><label>Delivery name<input name="name" required maxlength="120" value="${escapeHtml(profile.name)}"></label><label>Phone<input name="phone" type="tel" required value="${escapeHtml(profile.phone || '')}"></label></div><label>Address line<input name="line1" required minlength="5" maxlength="200" value="${escapeHtml(address.line1 || '')}"></label><label>Address line 2 <small>optional</small><input name="line2" maxlength="200" value="${escapeHtml(address.line2 || '')}"></label><div class="form-grid"><label>City<input name="city" required value="${escapeHtml(address.city || '')}"></label><label>Region<input name="region" required value="${escapeHtml(address.region || '')}"></label><label>Postal code<input name="postalCode" required value="${escapeHtml(address.postalCode || '')}"></label></div><fieldset><legend>Payment</legend><label class="payment-choice"><input type="radio" name="paymentMethod" value="cod" checked><span><strong>Cash on Delivery</strong><small>Pay when your order arrives.</small></span></label><label class="payment-choice ${cardDisabled ? 'payment-choice-disabled' : ''}"><input type="radio" name="paymentMethod" value="card" ${cardDisabled ? 'disabled' : ''}><span><strong>Credit/Debit Card <span class="payment-mode">${escapeHtml(cardMode)}</span></strong><small>Visa and Mastercard where enabled. Card details are entered only on PayFast's secure hosted checkout.</small><small>${escapeHtml(paymentConfig.message)}</small></span></label></fieldset><div class="form-feedback" aria-live="polite"></div><button class="btn btn-primary btn-lg" type="submit">Place order</button></form><aside class="order-summary"><h2>Your plants</h2>${cart.items.map((item) => `<div><span>${escapeHtml(item.name)} × ${item.quantity}</span><strong>${formatMoney(Number(item.price) * item.quantity, item.currency)}</strong></div>`).join('')}<hr><div class="summary-total"><span>Total</span><strong>${formatMoney(cart.totalAmount, cart.currency)}</strong></div></aside></div>`,
+      `<div class="checkout-layout"><form class="dashboard-card surface-form" data-form="checkout" data-card-available="${paymentConfig.cardAvailable}"><h2>Delivery details</h2><div class="form-grid"><label>Delivery name<input name="name" required maxlength="120" value="${escapeHtml(profile.name)}"></label><label>Phone<input name="phone" type="tel" required value="${escapeHtml(profile.phone || '')}"></label></div><label>Address line<input name="line1" required minlength="5" maxlength="200" value="${escapeHtml(address.line1 || '')}"></label><label>Address line 2 <small>optional</small><input name="line2" maxlength="200" value="${escapeHtml(address.line2 || '')}"></label><div class="form-grid"><label>City<input name="city" required value="${escapeHtml(address.city || '')}"></label><label>Region<input name="region" required value="${escapeHtml(address.region || '')}"></label><label>Postal code<input name="postalCode" required value="${escapeHtml(address.postalCode || '')}"></label></div>${paymentOptions(paymentConfig)}<div class="form-feedback" aria-live="polite"></div><button class="btn btn-primary btn-lg" type="submit" data-checkout-submit>Place Order</button></form><aside class="order-summary"><h2>Your plants</h2>${cart.items.map((item) => `<div><span>${escapeHtml(item.name)} × ${item.quantity}</span><strong>${formatMoney(Number(item.price) * item.quantity, item.currency)}</strong></div>`).join('')}<hr><div class="summary-total"><span>Total</span><strong>${formatMoney(cart.totalAmount, cart.currency)}</strong></div></aside></div>`,
     ),
   };
 }
@@ -145,13 +159,14 @@ export async function orderDetailPage(id) {
   const { data: order } = await api(`/orders/${id}`);
   const paymentMethod = order.payment_method === 'card' ? 'Credit/Debit Card' : 'Cash on Delivery';
   const paymentNotice =
-    paymentReturn === 'return' && order.payment_status === 'paid'
-      ? '<div class="alert alert-success">Payment verified by PayFast.</div>'
-      : paymentReturn === 'return'
-        ? '<div class="alert alert-warning">PayFast returned you to Leafy, but backend verification is still pending. This page will never show paid until the signed gateway callback is verified.</div>'
-        : paymentReturn === 'cancelled' && order.payment_status === 'paid'
-          ? '<div class="alert alert-success">Your card payment was already verified before the checkout page returned.</div>'
-          : paymentReturn === 'cancelled' && order.payment_status === 'cancelled'
+    order.payment_method === 'card' && order.payment_status === 'paid'
+      ? '<div class="alert alert-success"><strong>Payment Successful!</strong> PayFast verified your transaction and your order is confirmed.</div>'
+      : order.payment_method === 'card' && order.payment_status === 'failed'
+        ? '<div class="alert alert-danger"><strong>Payment Failed. Please try again.</strong> Your order is saved and has not been marked paid.</div>'
+        : paymentReturn === 'return'
+          ? '<div class="alert alert-warning">PayFast returned you to Leafy, but backend verification is still pending. This page will never show paid until the signed gateway callback is verified.</div>'
+          : order.payment_method === 'card' &&
+              (paymentReturn === 'cancelled' || order.payment_status === 'cancelled')
             ? '<div class="alert alert-warning">Card checkout was cancelled. Your order is saved and you can retry below.</div>'
             : '';
   const canRetryPayment =
