@@ -91,6 +91,27 @@ describe('authentication service', () => {
     );
   });
 
+  it('stores missing optional session metadata as SQL-safe null values', async () => {
+    const { service, repository } = createService();
+    repository.findUserByEmail.mockResolvedValue({
+      id: 8,
+      name: 'Ayesha Khan',
+      email: 'ayesha@example.com',
+      password_hash: await bcrypt.hash('StrongPassword123', 4),
+      role: 'customer',
+      status: 'active',
+    });
+
+    await service.login({
+      email: 'ayesha@example.com',
+      password: 'StrongPassword123',
+    });
+
+    expect(repository.createSession).toHaveBeenCalledWith(
+      expect.objectContaining({ ipAddress: null, userAgent: null }),
+    );
+  });
+
   it('does not create reset tokens for unknown accounts', async () => {
     const { service, repository, mailService } = createService();
     repository.findUserByEmail.mockResolvedValue(null);

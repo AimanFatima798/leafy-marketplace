@@ -89,8 +89,8 @@ export function createAuthService({ repository, mailService, environment }) {
         userId: user.id,
         tokenHash: hashToken(token),
         expiresAt,
-        ipAddress,
-        userAgent: userAgent?.slice(0, 500),
+        ipAddress: ipAddress ?? null,
+        userAgent: userAgent?.slice(0, 500) ?? null,
       });
       return { token, expiresAt, user: publicIdentity(user) };
     },
