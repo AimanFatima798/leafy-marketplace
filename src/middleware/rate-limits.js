@@ -31,3 +31,9 @@ export const passwordResetRateLimit = createLimiter({
   limit: 5,
   message: 'Too many password reset requests. Please wait and try again.',
 });
+
+export const contactRateLimit = createLimiter({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  message: 'Too many contact requests. Please wait and try again.',
+});

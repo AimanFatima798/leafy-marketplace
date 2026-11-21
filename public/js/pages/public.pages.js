@@ -1,0 +1,156 @@
+import { api } from '../api.js';
+import { emptyView, errorView, escapeHtml, formatMoney, plantCard, safeImageUrl } from '../ui.js';
+
+export async function homePage() {
+  let featured = [];
+  let categories = [];
+  try {
+    const [plants, categoryResponse] = await Promise.all([
+      api('/plants?featured=true&pageSize=3'),
+      api('/plants/categories'),
+    ]);
+    featured = plants.data;
+    categories = categoryResponse.data;
+  } catch {
+    // The landing page remains useful while a local database is being configured.
+  }
+  return {
+    title: 'Grow Green, Live Better',
+    html: `<section class="hero-section">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Plants from trusted local nurseries</p>
+          <h1>Bring home something <em>alive.</em></h1>
+          <p>Discover plants chosen for real homes and outdoor spaces, with honest stock details and practical care guidance.</p>
+          <form class="hero-search" action="/shop" data-navigation-form>
+            <label class="visually-hidden" for="hero-search">Search plants</label>
+            <input id="hero-search" name="search" type="search" placeholder="What are you looking for?" maxlength="100">
+            <button class="btn btn-primary" type="submit">Search plants</button>
+          </form>
+          <div class="hero-trust"><span>Approved nurseries</span><span>Clear stock</span><span>COD available</span></div>
+        </div>
+        <div class="hero-image"><img src="/images/hero-plants.webp" alt="A sunlit collection of monstera, fern, rubber plant and pothos" width="1600" height="914" fetchpriority="high"></div>
+      </div>
+    </section>
+    <section class="section container">
+      <div class="section-heading"><div><p class="eyebrow">Find your fit</p><h2>Shop by collection</h2></div><a href="/shop" data-link>View all plants</a></div>
+      <div class="category-row">${
+        categories.length
+          ? categories
+              .slice(0, 6)
+              .map(
+                (category) =>
+                  `<a class="category-pill" href="/shop?category=${escapeHtml(category.slug)}" data-link><span>${escapeHtml(category.name)}</span><small>${category.plant_count} plants</small></a>`,
+              )
+              .join('')
+          : ['Indoor plants', 'Outdoor plants', 'Low-light plants', 'Easy care']
+              .map(
+                (name) =>
+                  `<a class="category-pill" href="/shop?search=${encodeURIComponent(name)}" data-link><span>${name}</span><small>Explore</small></a>`,
+              )
+              .join('')
+      }</div>
+    </section>
+    <section class="section section-soft"><div class="container">
+      <div class="section-heading"><div><p class="eyebrow">Fresh from our nurseries</p><h2>Plants worth meeting</h2></div><a href="/shop" data-link>Shop the collection</a></div>
+      ${featured.length ? `<div class="plant-grid">${featured.map((plant) => plantCard(plant)).join('')}</div>` : emptyView('The greenhouse is being prepared', 'Connect and seed MySQL to see featured plants here.', '<a class="btn btn-primary" href="/shop" data-link>Open the shop</a>')}
+    </div></section>
+    <section class="section container why-grid">
+      <div><p class="eyebrow">Why Leafy</p><h2>Good plants. Clear choices. Local growers.</h2><p>We keep the marketplace simple: useful filters, seller transparency and care notes you can adapt to your space.</p></div>
+      <div class="benefit-list">
+        <article><span>01</span><div><h3>Shop with context</h3><p>Compare light, space, price and stock before buying.</p></div></article>
+        <article><span>02</span><div><h3>Support nurseries</h3><p>Every live listing comes from an approved local seller.</p></div></article>
+        <article><span>03</span><div><h3>Remember your routine</h3><p>Add delivered plants to your garden and create your own gentle reminders.</p></div></article>
+      </div>
+    </section>`,
+  };
+}
+
+export async function shopPage(url) {
+  const query = url.searchParams;
+  try {
+    const [plantsResponse, categoriesResponse] = await Promise.all([
+      api(`/plants?${query.toString()}`),
+      api('/plants/categories'),
+    ]);
+    const plants = plantsResponse.data;
+    const meta = plantsResponse.meta;
+    const categories = categoriesResponse.data;
+    return {
+      title: 'Shop plants',
+      html: `<section class="shop-header"><div class="container"><p class="eyebrow">The Leafy collection</p><h1>Find a plant for your space.</h1><p>${meta.total} thoughtfully listed plant${meta.total === 1 ? '' : 's'} from approved nurseries.</p></div></section>
+      <section class="container shop-layout">
+        <aside class="filter-panel"><form method="get" action="/shop" data-navigation-form>
+          <h2>Filter plants</h2>
+          <label>Search<input name="search" type="search" maxlength="100" value="${escapeHtml(query.get('search') || '')}" placeholder="Plant name"></label>
+          <label>Category<select name="category"><option value="">All categories</option>${categories.map((category) => `<option value="${escapeHtml(category.slug)}" ${query.get('category') === category.slug ? 'selected' : ''}>${escapeHtml(category.name)}</option>`).join('')}</select></label>
+          <label>Space<select name="plantType"><option value="">Indoor & outdoor</option><option value="indoor" ${query.get('plantType') === 'indoor' ? 'selected' : ''}>Indoor</option><option value="outdoor" ${query.get('plantType') === 'outdoor' ? 'selected' : ''}>Outdoor</option></select></label>
+          <label>Light<select name="lightLevel"><option value="">Any light</option><option value="low">Low</option><option value="medium">Medium</option><option value="bright_indirect">Bright indirect</option><option value="direct">Direct</option></select></label>
+          <div class="price-fields"><label>Min price<input name="minPrice" type="number" min="0" value="${escapeHtml(query.get('minPrice') || '')}"></label><label>Max price<input name="maxPrice" type="number" min="0" value="${escapeHtml(query.get('maxPrice') || '')}"></label></div>
+          <label class="check-label"><input name="inStock" type="checkbox" value="true" ${query.get('inStock') === 'true' ? 'checked' : ''}> In stock only</label>
+          <button class="btn btn-primary w-100" type="submit">Apply filters</button><a class="btn btn-link w-100" href="/shop" data-link>Clear filters</a>
+        </form></aside>
+        <div class="shop-results"><div class="results-toolbar"><p>Showing ${plants.length} of ${meta.total}</p><form action="/shop" data-navigation-form data-preserve-query><label>Sort <select name="sort"><option value="newest">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="name_asc">Name</option></select></label></form></div>
+        ${plants.length ? `<div class="plant-grid">${plants.map((plant) => plantCard(plant)).join('')}</div>` : emptyView('No plants match yet', 'Try clearing a filter or searching for a different plant.')}
+        ${pagination(meta, query)}</div>
+      </section>`,
+    };
+  } catch (error) {
+    return {
+      title: 'Shop plants',
+      html: `<section class="container section">${errorView(error)}</section>`,
+    };
+  }
+}
+
+function pagination(meta, query) {
+  if (meta.totalPages <= 1) return '';
+  const links = [];
+  for (let page = 1; page <= meta.totalPages; page += 1) {
+    const params = new URLSearchParams(query);
+    params.set('page', page);
+    links.push(
+      `<a href="/shop?${params}" data-link ${page === meta.page ? 'aria-current="page"' : ''}>${page}</a>`,
+    );
+  }
+  return `<nav class="pagination-nav" aria-label="Plant catalogue pages">${links.join('')}</nav>`;
+}
+
+export async function plantPage(slug) {
+  try {
+    const { data: plant } = await api(`/plants/${encodeURIComponent(slug)}`);
+    const images = plant.images?.length
+      ? plant.images
+      : [{ image_url: '/images/fern.webp', alt_text: plant.name }];
+    return {
+      title: plant.name,
+      html: `<section class="container section product-detail">
+        <div class="product-gallery"><img src="${safeImageUrl(images[0].image_url)}" alt="${escapeHtml(images[0].alt_text)}" width="800" height="800">${images.length > 1 ? `<div class="thumbnail-row">${images.map((image) => `<img src="${safeImageUrl(image.image_url)}" alt="${escapeHtml(image.alt_text)}" loading="lazy">`).join('')}</div>` : ''}</div>
+        <div class="product-copy"><p class="eyebrow">${escapeHtml(plant.category_name)} · ${escapeHtml(plant.nursery_name)}</p><h1>${escapeHtml(plant.name)}</h1><p class="product-price">${formatMoney(plant.price, plant.currency)}</p><p class="lead">${escapeHtml(plant.description)}</p>
+          <div class="attribute-grid"><div><small>Space</small><strong>${escapeHtml(plant.plant_type)}</strong></div><div><small>Light</small><strong>${escapeHtml(plant.light_level.replaceAll('_', ' '))}</strong></div><div><small>Availability</small><strong>${Number(plant.stock_quantity) ? `${plant.stock_quantity} in stock` : 'Out of stock'}</strong></div><div><small>Service area</small><strong>${escapeHtml(plant.service_area)}</strong></div></div>
+          <div class="product-actions"><button class="btn btn-primary btn-lg" data-action="cart" data-plant-id="${escapeHtml(plant.id)}" ${Number(plant.stock_quantity) ? '' : 'disabled'}>Add to cart</button><button class="btn btn-outline-dark btn-lg" data-action="wishlist" data-plant-id="${escapeHtml(plant.id)}">Save to wishlist</button></div>
+          <div class="care-panels"><details open><summary>Care guidance</summary><p>${escapeHtml(plant.care_info)}</p></details><details><summary>Soil guidance</summary><p>${escapeHtml(plant.soil_info)}</p></details><p class="care-note">Care needs vary by species, climate, season and your home conditions.</p></div>
+        </div>
+      </section>`,
+    };
+  } catch (error) {
+    return {
+      title: 'Plant unavailable',
+      html: `<section class="container section">${errorView(error)}</section>`,
+    };
+  }
+}
+
+export function aboutPage() {
+  return {
+    title: 'About Leafy',
+    html: `<section class="page-hero container"><p class="eyebrow">Our story</p><h1>Growing better connections between people and plants.</h1><p>Leafy brings independent nurseries into one clear, welcoming marketplace—then gives customers a simple place to remember the plants they bring home.</p></section><section class="section section-soft"><div class="container story-grid"><div><h2>Shopping comes first</h2><p>Leafy is designed around discovery, transparent availability and trustworthy sellers. Garden notes and reminders are intentionally optional.</p></div><div><h2>Built for local growers</h2><p>Approved nurseries manage their own listings, stock and fulfilment without losing control of their customer relationships.</p></div><div><h2>Care without certainty theatre</h2><p>Plant care changes with species, light, climate and seasons. We offer flexible tools—not universal guarantees.</p></div></div></section>`,
+  };
+}
+
+export function contactPage() {
+  return {
+    title: 'Help & contact',
+    html: `<section class="container narrow-page section"><p class="eyebrow">We're here to help</p><h1>What can we help with?</h1><p>Send a message about an order, nursery application or your Leafy account.</p><form class="surface-form" data-form="contact"><div class="form-grid"><label>Name<input name="name" required minlength="2" maxlength="120"></label><label>Email<input name="email" type="email" required maxlength="254"></label></div><label>Subject<input name="subject" required minlength="3" maxlength="160"></label><label>Message<textarea name="message" required minlength="20" maxlength="5000" rows="6"></textarea></label><label class="honeypot" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><div class="form-feedback" aria-live="polite"></div><button class="btn btn-primary" type="submit">Send message</button></form></section>`,
+  };
+}
