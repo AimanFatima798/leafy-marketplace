@@ -38,6 +38,13 @@ const environmentSchema = z
     OBJECT_STORAGE_ACCESS_KEY_ID: optionalText,
     OBJECT_STORAGE_SECRET_ACCESS_KEY: optionalText,
     OBJECT_STORAGE_PUBLIC_URL: optionalText,
+    PAYFAST_MODE: z.enum(['sandbox', 'live']).default('sandbox'),
+    PAYFAST_MERCHANT_ID: optionalText,
+    PAYFAST_MERCHANT_NAME: optionalText,
+    PAYFAST_SECURED_KEY: optionalText,
+    PAYFAST_RESPONSE_SECRET: optionalText,
+    PAYFAST_STORE_ID: optionalText,
+    PAYFAST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(15000).default(8000),
   })
   .superRefine((environment, context) => {
     const smtpValues = [
@@ -69,6 +76,34 @@ const environmentSchema = z
         code: z.ZodIssueCode.custom,
         message: 'All object-storage settings must be configured together',
         path: ['OBJECT_STORAGE_ENDPOINT'],
+      });
+    }
+
+    const payFastValues = [
+      environment.PAYFAST_MERCHANT_ID,
+      environment.PAYFAST_MERCHANT_NAME,
+      environment.PAYFAST_SECURED_KEY,
+      environment.PAYFAST_RESPONSE_SECRET,
+    ];
+    const configuredPayFastValues = payFastValues.filter(Boolean).length;
+    if (configuredPayFastValues > 0 && configuredPayFastValues !== payFastValues.length) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          'PAYFAST_MERCHANT_ID, PAYFAST_MERCHANT_NAME, PAYFAST_SECURED_KEY and PAYFAST_RESPONSE_SECRET must be configured together',
+        path: ['PAYFAST_MERCHANT_ID'],
+      });
+    }
+
+    if (
+      environment.NODE_ENV === 'production' &&
+      configuredPayFastValues > 0 &&
+      !environment.APP_ORIGIN.startsWith('https://')
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'APP_ORIGIN must use HTTPS when PayFast is enabled in production',
+        path: ['APP_ORIGIN'],
       });
     }
   });

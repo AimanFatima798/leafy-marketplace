@@ -83,6 +83,45 @@ describe('commerce service', () => {
     });
   });
 
+  it('starts hosted checkout only after a card order is saved', async () => {
+    const repository = {
+      checkout: vi.fn().mockResolvedValue({
+        id: 10,
+        orderNumber: 'LFY-TEST',
+        totalAmount: '500.00',
+        currency: 'PKR',
+        paymentMethod: 'card',
+        paymentStatus: 'pending',
+        phone: '+92 300 1234567',
+        customerEmail: 'customer@example.com',
+      }),
+    };
+    const paymentService = {
+      assertConfigured: vi.fn(),
+      initiate: vi.fn().mockResolvedValue({ provider: 'payfast', url: 'https://example.test' }),
+    };
+
+    const result = await createCommerceService(repository, paymentService).checkout('4', {
+      paymentMethod: 'card',
+    });
+
+    expect(paymentService.assertConfigured).toHaveBeenCalledOnce();
+    expect(repository.checkout.mock.invocationCallOrder[0]).toBeLessThan(
+      paymentService.initiate.mock.invocationCallOrder[0],
+    );
+    expect(result.payment.provider).toBe('payfast');
+    expect(result.paymentStatus).toBe('pending');
+  });
+
+  it('rejects card checkout before creating an order when PayFast is not configured', async () => {
+    const repository = { checkout: vi.fn() };
+
+    await expect(
+      createCommerceService(repository).checkout('4', { paymentMethod: 'card' }),
+    ).rejects.toMatchObject({ code: 'PAYFAST_NOT_CONFIGURED', status: 503 });
+    expect(repository.checkout).not.toHaveBeenCalled();
+  });
+
   it('uses the same not-found response for foreign and missing order items', async () => {
     const repository = { updateOrderItemStatus: vi.fn().mockResolvedValue(null) };
 
@@ -100,6 +139,15 @@ describe('commerce service', () => {
 
     await expect(createCommerceService(repository).cancelOrder('4', '10')).rejects.toMatchObject({
       code: 'ORDER_CANCELLATION_UNAVAILABLE',
+      status: 409,
+    });
+  });
+
+  it('requires support instead of silently cancelling a paid card order', async () => {
+    const repository = { cancelOrder: vi.fn().mockResolvedValue({ error: 'refund_required' }) };
+
+    await expect(createCommerceService(repository).cancelOrder('4', '10')).rejects.toMatchObject({
+      code: 'PAID_ORDER_CANCELLATION_REQUIRES_SUPPORT',
       status: 409,
     });
   });

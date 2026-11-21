@@ -176,6 +176,14 @@ export function createCommerceRepository(database) {
       const connection = await database.getConnection();
       try {
         await connection.beginTransaction();
+        const [userRows] = await connection.execute(
+          'SELECT email FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+          [userId],
+        );
+        if (!userRows[0]) {
+          await connection.rollback();
+          return { error: 'user_not_found' };
+        }
         const [items] = await connection.execute(`${cartSelect} FOR UPDATE`, [userId]);
         if (items.length === 0) {
           await connection.rollback();
@@ -213,7 +221,7 @@ export function createCommerceRepository(database) {
             total,
             total,
             delivery.paymentMethod,
-            delivery.paymentMethod === 'demo' ? 'demo_paid' : 'pending',
+            'pending',
           ],
         );
         const nurseryIds = new Set();
@@ -252,13 +260,19 @@ export function createCommerceRepository(database) {
            VALUES (?, 'order_placed', 'Order placed', ?, 'order', ?)`,
           [userId, `Your order ${number} has been placed.`, orderResult.insertId],
         );
-        for (const nurseryId of nurseryIds) {
-          await connection.execute(
-            `INSERT INTO notifications (user_id, type, title, body, resource_type, resource_id)
-             SELECT owner_user_id, 'new_order', 'New order received', ?, 'order', ?
-             FROM nurseries WHERE id = ?`,
-            [`Order ${number} includes items from your nursery.`, orderResult.insertId, nurseryId],
-          );
+        if (delivery.paymentMethod === 'cod') {
+          for (const nurseryId of nurseryIds) {
+            await connection.execute(
+              `INSERT INTO notifications (user_id, type, title, body, resource_type, resource_id)
+               SELECT owner_user_id, 'new_order', 'New order received', ?, 'order', ?
+               FROM nurseries WHERE id = ?`,
+              [
+                `Order ${number} includes items from your nursery.`,
+                orderResult.insertId,
+                nurseryId,
+              ],
+            );
+          }
         }
         await connection.execute(
           `DELETE ci FROM cart_items ci
@@ -267,7 +281,16 @@ export function createCommerceRepository(database) {
           [userId],
         );
         await connection.commit();
-        return { id: orderResult.insertId, orderNumber: number, totalAmount: total };
+        return {
+          id: orderResult.insertId,
+          orderNumber: number,
+          totalAmount: total,
+          currency: 'PKR',
+          paymentMethod: delivery.paymentMethod,
+          paymentStatus: 'pending',
+          phone: delivery.phone,
+          customerEmail: userRows[0].email,
+        };
       } catch (error) {
         await connection.rollback();
         throw error;
@@ -300,7 +323,14 @@ export function createCommerceRepository(database) {
     async getOrder(userId, orderId) {
       const [orders] = await database.execute(
         `SELECT id, order_number, delivery_name, phone, address_snapshot, subtotal_amount,
-                delivery_amount, total_amount, currency, payment_method, payment_status, created_at
+                delivery_amount, total_amount, currency, payment_method, payment_status, created_at,
+                (
+                  SELECT pt.gateway_transaction_reference
+                  FROM payment_transactions pt
+                  WHERE pt.order_id = orders.id AND pt.status = 'paid'
+                  ORDER BY pt.verified_at DESC, pt.id DESC
+                  LIMIT 1
+                ) AS payment_reference
          FROM orders WHERE id = ? AND user_id = ? LIMIT 1`,
         [orderId, userId],
       );
@@ -330,12 +360,20 @@ export function createCommerceRepository(database) {
       try {
         await connection.beginTransaction();
         const [orders] = await connection.execute(
-          'SELECT id, order_number FROM orders WHERE id = ? AND user_id = ? LIMIT 1 FOR UPDATE',
+          `SELECT id, order_number, payment_method, payment_status
+           FROM orders
+           WHERE id = ? AND user_id = ?
+           LIMIT 1
+           FOR UPDATE`,
           [orderId, userId],
         );
         if (!orders[0]) {
           await connection.rollback();
           return { error: 'not_found' };
+        }
+        if (orders[0].payment_method === 'card' && orders[0].payment_status === 'paid') {
+          await connection.rollback();
+          return { error: 'refund_required' };
         }
         const [items] = await connection.execute(
           `SELECT id, plant_id, nursery_id, quantity, status
@@ -395,14 +433,20 @@ export function createCommerceRepository(database) {
                 o.delivery_name, o.phone, o.address_snapshot
          FROM order_items oi
          INNER JOIN orders o ON o.id = oi.order_id
-         WHERE oi.nursery_id = ? ${statusCondition}
+         WHERE oi.nursery_id = ?
+           AND (o.payment_method = 'cod' OR o.payment_status = 'paid')
+           ${statusCondition}
          ORDER BY oi.created_at DESC, oi.id DESC
          LIMIT ? OFFSET ?`,
         [...parameters, pagination.pageSize, pagination.offset],
       );
       const [countRows] = await database.execute(
-        `SELECT COUNT(*) AS total FROM order_items oi
-         WHERE oi.nursery_id = ? ${statusCondition}`,
+        `SELECT COUNT(*) AS total
+         FROM order_items oi
+         INNER JOIN orders o ON o.id = oi.order_id
+         WHERE oi.nursery_id = ?
+           AND (o.payment_method = 'cod' OR o.payment_status = 'paid')
+           ${statusCondition}`,
         parameters,
       );
       return { items, total: Number(countRows[0].total) };
@@ -417,6 +461,7 @@ export function createCommerceRepository(database) {
            FROM order_items oi
            INNER JOIN orders o ON o.id = oi.order_id
            WHERE oi.id = ? AND oi.nursery_id = ?
+             AND (o.payment_method = 'cod' OR o.payment_status = 'paid')
            LIMIT 1
            FOR UPDATE`,
           [itemId, nurseryId],

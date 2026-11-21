@@ -15,6 +15,7 @@ import { createCommerceRepository } from './repositories/commerce.repository.js'
 import { createGardenRepository } from './repositories/garden.repository.js';
 import { createOperationsRepository } from './repositories/operations.repository.js';
 import { createAccountRepository } from './repositories/account.repository.js';
+import { createPaymentRepository } from './repositories/payment.repository.js';
 import { createAuthService } from './services/auth.service.js';
 import { createCatalogueService } from './services/catalogue.service.js';
 import { createNurseryService } from './services/nursery.service.js';
@@ -24,6 +25,7 @@ import { createGardenService } from './services/garden.service.js';
 import { createOperationsService } from './services/operations.service.js';
 import { createAccountService } from './services/account.service.js';
 import { createMailService } from './services/mail.service.js';
+import { createPayFastService } from './services/payfast.service.js';
 import { createAuthenticationMiddleware } from './middleware/authentication.js';
 import { csrfProtection } from './middleware/csrf.js';
 import { createAuthRouter } from './routes/auth.routes.js';
@@ -35,6 +37,7 @@ import { createGardenRouter } from './routes/garden.routes.js';
 import { createOperationsRouter } from './routes/operations.routes.js';
 import { createAccountRouter } from './routes/account.routes.js';
 import { createHealthRouter } from './routes/health.routes.js';
+import { createPaymentCallbackRouter } from './routes/payment-callback.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -57,8 +60,15 @@ export function createApp({ environment, database, logger, overrides = {} }) {
     overrides.nurseryService ?? createNurseryService(createNurseryRepository(database));
   const adminService =
     overrides.adminService ?? createAdminService(createAdminRepository(database));
+  const paymentService =
+    overrides.paymentService ??
+    createPayFastService({
+      repository: overrides.paymentRepository ?? createPaymentRepository(database),
+      environment,
+    });
   const commerceService =
-    overrides.commerceService ?? createCommerceService(createCommerceRepository(database));
+    overrides.commerceService ??
+    createCommerceService(createCommerceRepository(database), paymentService);
   const gardenService =
     overrides.gardenService ?? createGardenService(createGardenRepository(database));
   const operationsService =
@@ -90,6 +100,9 @@ export function createApp({ environment, database, logger, overrides = {} }) {
           'req.body.password',
           'req.body.currentPassword',
           'req.body.newPassword',
+          'req.body.Response_Key',
+          'req.body.response_key',
+          'req.body.RESPONSE_KEY',
           'res.headers["set-cookie"]',
         ],
         censor: '[REDACTED]',
@@ -109,6 +122,7 @@ export function createApp({ environment, database, logger, overrides = {} }) {
           objectSrc: ["'none'"],
           baseUri: ["'self'"],
           frameAncestors: ["'none'"],
+          formAction: ["'self'", 'https://ipguat.apps.net.pk', 'https://ipg1.apps.net.pk'],
         },
       },
       crossOriginResourcePolicy: { policy: 'same-site' },
@@ -127,6 +141,8 @@ export function createApp({ environment, database, logger, overrides = {} }) {
   app.use(express.json({ limit: '100kb' }));
   app.use(express.urlencoded({ extended: false, limit: '100kb' }));
   app.use(cookieParser(environment.COOKIE_SECRET));
+
+  app.use('/api/v1/payments/payfast', createPaymentCallbackRouter({ paymentService }));
 
   app.use('/api/v1', createAuthenticationMiddleware({ repository: authRepository }));
   app.use('/api/v1', csrfProtection);

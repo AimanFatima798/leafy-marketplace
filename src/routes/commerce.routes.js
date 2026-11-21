@@ -13,6 +13,14 @@ export function createCommerceRouter({ service }) {
   router.use('/wishlist', requireRole('customer'));
   router.use('/cart', requireRole('customer'));
   router.use('/orders', requireRole('customer'));
+  router.use('/payments', requireRole('customer'));
+
+  router.get(
+    '/payments/config',
+    asyncHandler(async (_request, response) => {
+      sendSuccess(response, service.paymentConfiguration());
+    }),
+  );
 
   router.get(
     '/wishlist',
@@ -85,7 +93,7 @@ export function createCommerceRouter({ service }) {
             region: z.string().trim().min(2).max(100),
             postalCode: z.string().trim().min(3).max(20),
           }),
-          paymentMethod: z.enum(['cod', 'demo']),
+          paymentMethod: z.enum(['cod', 'card']),
         })
         .parse(request.body);
       sendSuccess(response, await service.checkout(request.identity.id, input), 201);
@@ -97,6 +105,24 @@ export function createCommerceRouter({ service }) {
       const pagination = parsePagination(request.query);
       const result = await service.listOrders(request.identity.id, pagination);
       sendSuccess(response, result.items, 200, result.meta);
+    }),
+  );
+  router.post(
+    '/orders/:id/payment',
+    asyncHandler(async (request, response) => {
+      sendSuccess(
+        response,
+        await service.retryPayment(request.identity.id, idSchema.parse(request.params.id)),
+      );
+    }),
+  );
+  router.post(
+    '/orders/:id/payment/cancel',
+    asyncHandler(async (request, response) => {
+      sendSuccess(
+        response,
+        await service.cancelPayment(request.identity.id, idSchema.parse(request.params.id)),
+      );
     }),
   );
   router.get(

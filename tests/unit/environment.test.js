@@ -34,4 +34,40 @@ describe('environment configuration', () => {
       'must be configured together',
     );
   });
+
+  it('keeps PayFast optional but rejects partial merchant credentials', () => {
+    expect(getEnvironment(validEnvironment).PAYFAST_MODE).toBe('sandbox');
+    expect(() =>
+      getEnvironment({ ...validEnvironment, PAYFAST_MERCHANT_ID: 'merchant-123' }),
+    ).toThrow('PAYFAST_MERCHANT_ID');
+  });
+
+  it('accepts complete sandbox merchant credentials', () => {
+    const environment = getEnvironment({
+      ...validEnvironment,
+      PAYFAST_MODE: 'sandbox',
+      PAYFAST_MERCHANT_ID: 'merchant-123',
+      PAYFAST_MERCHANT_NAME: 'Leafy',
+      PAYFAST_SECURED_KEY: 'secured-key',
+      PAYFAST_RESPONSE_SECRET: 'response-secret',
+    });
+
+    expect(environment.PAYFAST_MODE).toBe('sandbox');
+    expect(environment.PAYFAST_TIMEOUT_MS).toBe(8000);
+  });
+
+  it('requires HTTPS for configured production card payments', () => {
+    expect(() =>
+      getEnvironment({
+        ...validEnvironment,
+        NODE_ENV: 'production',
+        APP_ORIGIN: 'http://leafy.example.com',
+        PAYFAST_MODE: 'live',
+        PAYFAST_MERCHANT_ID: 'merchant-123',
+        PAYFAST_MERCHANT_NAME: 'Leafy',
+        PAYFAST_SECURED_KEY: 'secured-key',
+        PAYFAST_RESPONSE_SECRET: 'response-secret',
+      }),
+    ).toThrow('must use HTTPS');
+  });
 });

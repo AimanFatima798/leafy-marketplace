@@ -33,6 +33,12 @@ export function errorHandler(error, request, response, _next) {
   }
 
   if (isApplicationError(error) || error?.name === 'ApplicationError') {
+    if (error.status >= 500) {
+      request.log?.error(
+        { err: error },
+        'Request failed because an upstream service was unavailable',
+      );
+    }
     return sendError(
       response,
       {

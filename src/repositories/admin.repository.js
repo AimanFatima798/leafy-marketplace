@@ -288,8 +288,11 @@ export function createAdminRepository(database) {
            (SELECT COUNT(*) FROM nurseries WHERE approval_status = 'approved') AS approved_nurseries,
            (SELECT COUNT(*) FROM plants WHERE status = 'active') AS active_products,
            (SELECT COUNT(*) FROM orders) AS orders,
-           (SELECT COALESCE(SUM(unit_price_snapshot * quantity), 0)
-              FROM order_items WHERE status = 'delivered') AS completed_sales`,
+           (SELECT COALESCE(SUM(oi.unit_price_snapshot * oi.quantity), 0)
+              FROM order_items oi
+              INNER JOIN orders o ON o.id = oi.order_id
+              WHERE oi.status = 'delivered'
+                AND (o.payment_method = 'cod' OR o.payment_status = 'paid')) AS completed_sales`,
       );
       return rows[0];
     },

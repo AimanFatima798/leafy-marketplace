@@ -154,7 +154,7 @@ export function createAdminRouter({ service }) {
     asyncHandler(async (request, response) => {
       const filters = z
         .object({
-          paymentStatus: z.enum(['pending', 'demo_paid', 'paid', 'cancelled']).optional(),
+          paymentStatus: z.enum(['pending', 'paid', 'failed', 'cancelled']).optional(),
           search: z.string().trim().min(1).max(100).optional(),
         })
         .parse(request.query);

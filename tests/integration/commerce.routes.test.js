@@ -31,6 +31,13 @@ function context(identity) {
     checkout: vi
       .fn()
       .mockResolvedValue({ id: '10', orderNumber: 'LFY-TEST', totalAmount: '500.00' }),
+    paymentConfiguration: vi.fn().mockReturnValue({
+      cardAvailable: false,
+      gateway: 'PayFast',
+      mode: 'sandbox',
+    }),
+    retryPayment: vi.fn(),
+    cancelPayment: vi.fn(),
     listOrders: vi.fn(),
     order: vi.fn(),
     cancelOrder: vi.fn().mockResolvedValue({ id: '10', status: 'cancelled' }),
@@ -128,6 +135,67 @@ describe('commerce routes', () => {
       '4',
       expect.not.objectContaining({ totalAmount: expect.anything() }),
     );
+  });
+
+  it('removes demo payments and accepts card as the second real method', async () => {
+    const { app, commerceService } = context({
+      id: 4,
+      name: 'Customer',
+      email: 'customer@example.com',
+      role: 'customer',
+      status: 'active',
+    });
+    const agent = request.agent(app);
+    const csrfToken = await signIn(agent);
+    const delivery = {
+      name: 'Ayesha Khan',
+      phone: '+92 300 1234567',
+      address: {
+        line1: 'House 12, Green Street',
+        city: 'Lahore',
+        region: 'Punjab',
+        postalCode: '54000',
+      },
+    };
+    const demoResponse = await agent
+      .post('/api/v1/orders')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ ...delivery, paymentMethod: 'demo' });
+    const cardResponse = await agent
+      .post('/api/v1/orders')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ ...delivery, paymentMethod: 'card' });
+
+    expect(demoResponse.status).toBe(422);
+    expect(cardResponse.status).toBe(201);
+    expect(commerceService.checkout).toHaveBeenCalledWith(
+      '4',
+      expect.objectContaining({ paymentMethod: 'card' }),
+    );
+  });
+
+  it('reports card availability without exposing gateway credentials', async () => {
+    const { app } = context({
+      id: 4,
+      name: 'Customer',
+      email: 'customer@example.com',
+      role: 'customer',
+      status: 'active',
+    });
+    const agent = request.agent(app);
+    await signIn(agent);
+
+    const response = await agent.get('/api/v1/payments/config');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual({
+      cardAvailable: false,
+      gateway: 'PayFast',
+      mode: 'sandbox',
+    });
+    expect(JSON.stringify(response.body)).not.toContain('SECURED_KEY');
   });
 
   it('cancels only the signed-in customer order through the scoped service', async () => {

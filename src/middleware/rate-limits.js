@@ -37,3 +37,9 @@ export const contactRateLimit = createLimiter({
   limit: 5,
   message: 'Too many contact requests. Please wait and try again.',
 });
+
+export const paymentCallbackRateLimit = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 300,
+  message: 'Too many payment callback requests.',
+});

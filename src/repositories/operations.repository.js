@@ -43,21 +43,28 @@ export function createOperationsRepository(database) {
            (SELECT COUNT(*) FROM plants WHERE nursery_id = ? AND status = 'active') AS active_listings,
            (SELECT COUNT(*) FROM plants
              WHERE nursery_id = ? AND status = 'active' AND stock_quantity <= low_stock_threshold) AS low_stock,
-           (SELECT COUNT(*) FROM order_items
-             WHERE nursery_id = ? AND created_at >= DATE_SUB(CURRENT_TIMESTAMP(3), INTERVAL ? DAY)) AS order_items,
-           (SELECT COALESCE(SUM(unit_price_snapshot * quantity), 0) FROM order_items
-             WHERE nursery_id = ? AND status = 'delivered'
-               AND created_at >= DATE_SUB(CURRENT_TIMESTAMP(3), INTERVAL ? DAY)) AS delivered_revenue`,
+           (SELECT COUNT(*) FROM order_items oi
+             INNER JOIN orders o ON o.id = oi.order_id
+             WHERE oi.nursery_id = ?
+               AND (o.payment_method = 'cod' OR o.payment_status = 'paid')
+               AND oi.created_at >= DATE_SUB(CURRENT_TIMESTAMP(3), INTERVAL ? DAY)) AS order_items,
+           (SELECT COALESCE(SUM(oi.unit_price_snapshot * oi.quantity), 0) FROM order_items oi
+             INNER JOIN orders o ON o.id = oi.order_id
+             WHERE oi.nursery_id = ? AND oi.status = 'delivered'
+               AND (o.payment_method = 'cod' OR o.payment_status = 'paid')
+               AND oi.created_at >= DATE_SUB(CURRENT_TIMESTAMP(3), INTERVAL ? DAY)) AS delivered_revenue`,
         [nurseryId, nurseryId, nurseryId, periodDays, nurseryId, periodDays],
       );
       const [dailyRows] = await database.execute(
-        `SELECT DATE(updated_at) AS date,
+        `SELECT DATE(oi.updated_at) AS date,
                 COUNT(*) AS delivered_items,
                 SUM(unit_price_snapshot * quantity) AS revenue
-         FROM order_items
-         WHERE nursery_id = ? AND status = 'delivered'
-           AND updated_at >= DATE_SUB(CURRENT_TIMESTAMP(3), INTERVAL ? DAY)
-         GROUP BY DATE(updated_at)
+         FROM order_items oi
+         INNER JOIN orders o ON o.id = oi.order_id
+         WHERE oi.nursery_id = ? AND oi.status = 'delivered'
+           AND (o.payment_method = 'cod' OR o.payment_status = 'paid')
+           AND oi.updated_at >= DATE_SUB(CURRENT_TIMESTAMP(3), INTERVAL ? DAY)
+         GROUP BY DATE(oi.updated_at)
          ORDER BY date`,
         [nurseryId, periodDays],
       );
