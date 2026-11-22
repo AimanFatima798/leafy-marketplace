@@ -1,4 +1,4 @@
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 
 function createLimiter({ windowMs, limit, message }) {
   return rateLimit({
@@ -7,6 +7,9 @@ function createLimiter({ windowMs, limit, message }) {
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     skipSuccessfulRequests: false,
+    keyGenerator(request) {
+      return ipKeyGenerator(request.ip);
+    },
     handler(request, response) {
       response.status(429).json({
         success: false,

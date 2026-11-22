@@ -122,6 +122,19 @@ describe('authentication routes', () => {
     expect(decodeURIComponent(sessionCookie)).toMatch(/session-token\.[A-Za-z0-9+/=_-]+/);
   });
 
+  it('accepts a trusted proxy Forwarded header when rate limiting login', async () => {
+    const token = await csrf(agent);
+    const response = await agent
+      .post('/api/v1/auth/login')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('Forwarded', 'for=203.0.113.10;proto=https')
+      .set('X-CSRF-Token', token)
+      .send({ email: 'ayesha@example.com', password: 'StrongPassword123' });
+
+    expect(response.status).toBe(200);
+    expect(context.authService.login).toHaveBeenCalledOnce();
+  });
+
   it('requires authentication for the current user endpoint', async () => {
     const response = await agent.get('/api/v1/auth/me');
 
