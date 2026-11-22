@@ -37,3 +37,9 @@ export const contactRateLimit = createLimiter({
   limit: 5,
   message: 'Too many contact requests. Please wait and try again.',
 });
+
+export const imageUploadRateLimit = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  message: 'Too many image upload requests. Please wait and try again.',
+});

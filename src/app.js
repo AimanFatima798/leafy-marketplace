@@ -24,6 +24,7 @@ import { createGardenService } from './services/garden.service.js';
 import { createOperationsService } from './services/operations.service.js';
 import { createAccountService } from './services/account.service.js';
 import { createMailService } from './services/mail.service.js';
+import { createPlantImageStorage } from './services/plant-image-storage.service.js';
 import { createAuthenticationMiddleware } from './middleware/authentication.js';
 import { csrfProtection } from './middleware/csrf.js';
 import { createAuthRouter } from './routes/auth.routes.js';
@@ -60,8 +61,10 @@ export function createApp({ environment, database, logger, overrides = {} }) {
     createAuthService({ repository: authRepository, mailService, environment });
   const catalogueService =
     overrides.catalogueService ?? createCatalogueService(createCatalogueRepository(database));
+  const imageStorage = overrides.imageStorage ?? createPlantImageStorage({ environment, logger });
   const nurseryService =
-    overrides.nurseryService ?? createNurseryService(createNurseryRepository(database));
+    overrides.nurseryService ??
+    createNurseryService(createNurseryRepository(database), { imageStorage, logger });
   const adminService =
     overrides.adminService ?? createAdminService(createAdminRepository(database));
   const commerceService =
@@ -111,7 +114,7 @@ export function createApp({ environment, database, logger, overrides = {} }) {
           imgSrc: ["'self'", 'data:', 'https:'],
           styleSrc: ["'self'"],
           scriptSrc: ["'self'"],
-          connectSrc: ["'self'"],
+          connectSrc: ["'self'", 'https://*.blob.vercel-storage.com'],
           fontSrc: ["'self'", 'data:'],
           objectSrc: ["'none'"],
           baseUri: ["'self'"],
@@ -155,7 +158,12 @@ export function createApp({ environment, database, logger, overrides = {} }) {
   app.use('/api/v1/plants', createCatalogueRouter({ service: catalogueService }));
   app.use(
     '/api/v1/nursery',
-    createNurseryRouter({ service: nurseryService, commerceService, operationsService }),
+    createNurseryRouter({
+      service: nurseryService,
+      commerceService,
+      operationsService,
+      imageStorage,
+    }),
   );
   app.use('/api/v1/admin', createAdminRouter({ service: adminService }));
   app.use('/api/v1', createCommerceRouter({ service: commerceService }));

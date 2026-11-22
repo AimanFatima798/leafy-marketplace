@@ -32,12 +32,7 @@ const environmentSchema = z
     SMTP_USER: optionalText,
     SMTP_PASSWORD: optionalText,
     SMTP_FROM: optionalText,
-    OBJECT_STORAGE_ENDPOINT: optionalText,
-    OBJECT_STORAGE_BUCKET: optionalText,
-    OBJECT_STORAGE_REGION: optionalText,
-    OBJECT_STORAGE_ACCESS_KEY_ID: optionalText,
-    OBJECT_STORAGE_SECRET_ACCESS_KEY: optionalText,
-    OBJECT_STORAGE_PUBLIC_URL: optionalText,
+    BLOB_READ_WRITE_TOKEN: optionalText,
   })
   .superRefine((environment, context) => {
     const smtpValues = [
@@ -52,23 +47,6 @@ const environmentSchema = z
         code: z.ZodIssueCode.custom,
         message: 'SMTP_HOST, SMTP_USER, SMTP_PASSWORD and SMTP_FROM must be configured together',
         path: ['SMTP_HOST'],
-      });
-    }
-
-    const storageValues = [
-      environment.OBJECT_STORAGE_ENDPOINT,
-      environment.OBJECT_STORAGE_BUCKET,
-      environment.OBJECT_STORAGE_REGION,
-      environment.OBJECT_STORAGE_ACCESS_KEY_ID,
-      environment.OBJECT_STORAGE_SECRET_ACCESS_KEY,
-      environment.OBJECT_STORAGE_PUBLIC_URL,
-    ];
-    const configuredStorageValues = storageValues.filter(Boolean).length;
-    if (configuredStorageValues > 0 && configuredStorageValues !== storageValues.length) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'All object-storage settings must be configured together',
-        path: ['OBJECT_STORAGE_ENDPOINT'],
       });
     }
   });

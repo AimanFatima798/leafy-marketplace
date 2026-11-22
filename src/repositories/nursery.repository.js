@@ -1,4 +1,36 @@
 export function createNurseryRepository(database) {
+  async function listPlantImages(plantId, connection = database) {
+    const [rows] = await connection.execute(
+      `SELECT id, image_url, alt_text, sort_order, storage_provider, storage_key,
+              original_filename, content_type, size_bytes, created_at
+       FROM plant_images
+       WHERE plant_id = ?
+       ORDER BY sort_order, id`,
+      [plantId],
+    );
+    return rows;
+  }
+
+  async function insertPlantImage(connection, plantId, image, sortOrder) {
+    await connection.execute(
+      `INSERT INTO plant_images
+         (plant_id, image_url, alt_text, sort_order, storage_provider, storage_key,
+          original_filename, content_type, size_bytes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        plantId,
+        image.url,
+        image.altText,
+        sortOrder,
+        image.storageProvider,
+        image.storageKey,
+        image.originalFilename,
+        image.contentType,
+        image.sizeBytes,
+      ],
+    );
+  }
+
   return {
     async getProfile(nurseryId) {
       const [rows] = await database.execute(
@@ -61,6 +93,12 @@ export function createNurseryRepository(database) {
       return rows[0] ?? null;
     },
 
+    async getOwnedPlant(nurseryId, plantId, connection = database) {
+      const plant = await this.findOwnedPlant(nurseryId, plantId, connection);
+      if (!plant) return null;
+      return { ...plant, images: await listPlantImages(plantId, connection) };
+    },
+
     async createPlant(nurseryId, plant) {
       const connection = await database.getConnection();
       try {
@@ -97,14 +135,11 @@ export function createNurseryRepository(database) {
           ],
         );
         for (const [index, image] of plant.images.entries()) {
-          await connection.execute(
-            `INSERT INTO plant_images (plant_id, image_url, alt_text, sort_order)
-             VALUES (?, ?, ?, ?)`,
-            [result.insertId, image.url, image.altText, index],
-          );
+          await insertPlantImage(connection, result.insertId, image, index);
         }
+        const createdPlant = await this.getOwnedPlant(nurseryId, result.insertId, connection);
         await connection.commit();
-        return this.findOwnedPlant(nurseryId, result.insertId);
+        return createdPlant;
       } catch (error) {
         await connection.rollback();
         throw error;
@@ -153,18 +188,42 @@ export function createNurseryRepository(database) {
             [...entries.map(([, value]) => value), plantId, nurseryId],
           );
         }
+        let removedImages = [];
         if (updates.images) {
-          await connection.execute('DELETE FROM plant_images WHERE plant_id = ?', [plantId]);
-          for (const [index, image] of updates.images.entries()) {
+          const existingImages = await listPlantImages(plantId, connection);
+          const existingById = new Map(existingImages.map((image) => [String(image.id), image]));
+          const retainedIds = updates.images.filter((image) => image.id).map((image) => image.id);
+          if (retainedIds.some((id) => !existingById.has(String(id)))) {
+            await connection.rollback();
+            return { invalidImages: true };
+          }
+          const retainedIdSet = new Set(retainedIds.map(String));
+          removedImages = existingImages.filter((image) => !retainedIdSet.has(String(image.id)));
+
+          if (retainedIds.length > 0) {
             await connection.execute(
-              `INSERT INTO plant_images (plant_id, image_url, alt_text, sort_order)
-               VALUES (?, ?, ?, ?)`,
-              [plantId, image.url, image.altText, index],
+              `DELETE FROM plant_images
+               WHERE plant_id = ? AND id NOT IN (${retainedIds.map(() => '?').join(', ')})`,
+              [plantId, ...retainedIds],
             );
+          } else {
+            await connection.execute('DELETE FROM plant_images WHERE plant_id = ?', [plantId]);
+          }
+          for (const [index, image] of updates.images.entries()) {
+            if (image.id) {
+              await connection.execute(
+                `UPDATE plant_images SET alt_text = ?, sort_order = ?
+                 WHERE id = ? AND plant_id = ?`,
+                [image.altText, index, image.id, plantId],
+              );
+            } else {
+              await insertPlantImage(connection, plantId, image, index);
+            }
           }
         }
+        const updatedPlant = await this.getOwnedPlant(nurseryId, plantId, connection);
         await connection.commit();
-        return this.findOwnedPlant(nurseryId, plantId);
+        return { plant: updatedPlant, removedImages };
       } catch (error) {
         await connection.rollback();
         throw error;

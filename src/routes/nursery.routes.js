@@ -4,15 +4,22 @@ import { asyncHandler } from '../lib/async-handler.js';
 import { sendSuccess } from '../lib/api-response.js';
 import { parsePagination } from '../lib/pagination.js';
 import { requireApprovedNursery, requireRole } from '../middleware/authentication.js';
+import { imageUploadRateLimit } from '../middleware/rate-limits.js';
 
-const imageSchema = z.object({
+const uploadedImageSchema = z.object({
   url: z
     .string()
     .trim()
     .max(2048)
-    .refine((value) => value.startsWith('/images/') || /^https:\/\//.test(value), {
-      message: 'Image URLs must use HTTPS or a local static image path',
-    }),
+    .url()
+    .refine((value) => value.startsWith('https://'), 'Image URLs must use HTTPS'),
+  pathname: z.string().trim().min(1).max(1024),
+  originalFilename: z.string().trim().min(1).max(255),
+  altText: z.string().trim().min(3).max(250),
+});
+
+const retainedImageSchema = z.object({
+  id: z.string().regex(/^[1-9][0-9]*$/),
   altText: z.string().trim().min(3).max(250),
 });
 
@@ -28,9 +35,16 @@ const plantFields = {
   soilInfo: z.string().trim().min(5).max(1000),
   careInfo: z.string().trim().min(10).max(2000),
   status: z.enum(['draft', 'active', 'archived']).default('draft'),
-  images: z.array(imageSchema).max(8).default([]),
+  images: z
+    .array(z.union([uploadedImageSchema, retainedImageSchema]))
+    .max(5)
+    .default([]),
 };
-const createPlantSchema = z.object({ ...plantFields, currency: z.literal('PKR').default('PKR') });
+const createPlantSchema = z.object({
+  ...plantFields,
+  images: z.array(uploadedImageSchema).max(5).default([]),
+  currency: z.literal('PKR').default('PKR'),
+});
 const updatePlantSchema = z
   .object(
     Object.fromEntries(
@@ -39,7 +53,7 @@ const updatePlantSchema = z
   )
   .refine((value) => Object.keys(value).length > 0, 'At least one field must be changed');
 
-export function createNurseryRouter({ service, commerceService, operationsService }) {
+export function createNurseryRouter({ service, commerceService, operationsService, imageStorage }) {
   const router = Router();
   router.use(requireRole('nursery_owner'));
 
@@ -75,6 +89,37 @@ export function createNurseryRouter({ service, commerceService, operationsServic
       const pagination = parsePagination(request.query);
       const result = await service.listPlants(request.identity.nursery.id, pagination);
       sendSuccess(response, result.items, 200, result.meta);
+    }),
+  );
+
+  router.get('/plant-images/configuration', (request, response) => {
+    const configuration = imageStorage.configuration();
+    sendSuccess(response, {
+      ...configuration,
+      uploadPrefix: configuration.configured
+        ? `nurseries/${request.identity.nursery.id}/plant-images`
+        : null,
+    });
+  });
+
+  router.post(
+    '/plant-images/upload',
+    requireApprovedNursery,
+    imageUploadRateLimit,
+    asyncHandler(async (request, response) => {
+      const result = await imageStorage.createClientUpload(request, request.identity.nursery.id);
+      response.status(200).json(result);
+    }),
+  );
+
+  router.get(
+    '/plants/:id',
+    asyncHandler(async (request, response) => {
+      const plantId = z
+        .string()
+        .regex(/^[1-9][0-9]*$/)
+        .parse(request.params.id);
+      sendSuccess(response, await service.plant(request.identity.nursery.id, plantId));
     }),
   );
 

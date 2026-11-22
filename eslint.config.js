@@ -12,6 +12,7 @@ export default [
       sourceType: 'module',
       globals: {
         Buffer: 'readonly',
+        AbortSignal: 'readonly',
         console: 'readonly',
         CSS: 'readonly',
         document: 'readonly',
