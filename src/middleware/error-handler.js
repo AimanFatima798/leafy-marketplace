@@ -1,6 +1,7 @@
 import { ZodError } from 'zod';
 import { isApplicationError } from '../lib/application-error.js';
 import { sendError } from '../lib/api-response.js';
+import { safelyEqual } from '../lib/security.js';
 
 export function notFoundHandler(request, _response, next) {
   next({
@@ -52,11 +53,22 @@ export function errorHandler(error, request, response, _next) {
   }
 
   request.log?.error({ err: error }, 'Unhandled request error');
+  const canViewDiagnostics = safelyEqual(
+    request.get('x-diagnostic-token'),
+    request.app.locals.environment.DATABASE_DIAGNOSTIC_TOKEN,
+  );
+  const technicalCode =
+    canViewDiagnostics && typeof error?.code === 'string'
+      ? error.code
+      : canViewDiagnostics && typeof error?.name === 'string'
+        ? error.name
+        : undefined;
   return sendError(
     response,
     {
       code: 'INTERNAL_ERROR',
       message: 'Something went wrong. Please try again later.',
+      details: technicalCode ? { technicalCode } : undefined,
       requestId: request.id,
     },
     500,
