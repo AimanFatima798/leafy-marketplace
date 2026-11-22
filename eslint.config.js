@@ -2,7 +2,7 @@ import eslint from '@eslint/js';
 
 export default [
   {
-    ignores: ['node_modules/**', 'coverage/**', 'public/vendor/**'],
+    ignores: ['node_modules/**', 'coverage/**', '.vercel/**', 'public/vendor/**'],
   },
   eslint.configs.recommended,
   {

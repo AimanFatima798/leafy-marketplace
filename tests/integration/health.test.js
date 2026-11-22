@@ -1,7 +1,7 @@
 import pino from 'pino';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../src/app.js';
+import serverlessHandler, { createApp } from '../../src/app.js';
 
 const environment = {
   NODE_ENV: 'test',
@@ -11,6 +11,10 @@ const environment = {
 };
 
 describe('health endpoint', () => {
+  it('exports the serverless request handler', () => {
+    expect(serverlessHandler).toBeTypeOf('function');
+  });
+
   it('reports a healthy database connection', async () => {
     const database = { query: vi.fn().mockResolvedValue([[{ result: 1 }]]) };
     const app = createApp({ environment, database, logger: pino({ level: 'silent' }) });

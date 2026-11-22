@@ -181,3 +181,16 @@ export function createApp({ environment, database, logger, overrides = {} }) {
 
   return app;
 }
+
+let applicationPromise;
+
+function getApplication() {
+  applicationPromise ??= import('./index.js').then(({ default: application }) => application);
+  return applicationPromise;
+}
+
+// Vercel auto-detects this module as the serverless entry point.
+export default async function handler(request, response) {
+  const application = await getApplication();
+  return application(request, response);
+}
