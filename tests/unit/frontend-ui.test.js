@@ -55,6 +55,20 @@ describe('frontend output encoding', () => {
     expect(styles).not.toMatch(/\.hero-image\s*{[^}]*min-width:\s*50vw/s);
   });
 
+  it('stacks the homepage hero search controls with mobile-safe spacing', async () => {
+    const styles = await fs.readFile(
+      new URL('../../public/css/styles.css', import.meta.url),
+      'utf8',
+    );
+
+    expect(styles).toMatch(
+      /@media \(max-width: 575\.98px\)[\s\S]*?\.hero-search\s*{[^}]*flex-direction:\s*column;[^}]*gap:\s*0\.75rem;[^}]*padding:\s*0;/,
+    );
+    expect(styles).toMatch(
+      /@media \(max-width: 575\.98px\)[\s\S]*?\.hero-search \.btn\s*{[^}]*width:\s*100%;/,
+    );
+  });
+
   it('renders the homepage shell before public catalogue requests complete', async () => {
     const [homePages, app] = await Promise.all([
       fs.readFile(new URL('../../public/js/pages/public.pages.js', import.meta.url), 'utf8'),

@@ -1774,6 +1774,8 @@ dd,
   .hero-search {
     align-items: stretch;
     flex-direction: column;
+    gap: 0.75rem;
+    padding: 0;
     background: transparent;
     border: 0;
     box-shadow: none;
@@ -1784,6 +1786,10 @@ dd,
     background: var(--leafy-white);
     border: 1px solid var(--leafy-border);
     border-radius: 0.7rem;
+  }
+
+  .hero-search .btn {
+    width: 100%;
   }
 
   .category-row,

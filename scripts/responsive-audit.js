@@ -8,6 +8,7 @@ import path from 'node:path';
 const primaryViewports = [
   { name: 'mobile-320', width: 320, height: 568 },
   { name: 'mobile-375', width: 375, height: 667 },
+  { name: 'mobile-390', width: 390, height: 844 },
   { name: 'mobile-425', width: 425, height: 812 },
   { name: 'tablet-768', width: 768, height: 1024 },
   { name: 'laptop-1024', width: 1024, height: 768 },
@@ -276,6 +277,25 @@ const layoutAuditExpression = `(() => {
     };
   });
   const menuToggle = document.querySelector('.dashboard-menu-toggle');
+  const heroSearchInput = document.querySelector('.hero-search input');
+  const heroSearchButton = document.querySelector('.hero-search button');
+  const heroSearchLayout = heroSearchInput && heroSearchButton ? (() => {
+    const inputBounds = heroSearchInput.getBoundingClientRect();
+    const buttonBounds = heroSearchButton.getBoundingClientRect();
+    const noOverlap =
+      inputBounds.bottom <= buttonBounds.top ||
+      buttonBounds.bottom <= inputBounds.top ||
+      inputBounds.right <= buttonBounds.left ||
+      buttonBounds.right <= inputBounds.left;
+    const isMobile = viewportWidth < 576;
+    const verticalWithSpacing =
+      !isMobile ||
+      (buttonBounds.top - inputBounds.bottom >= 11 &&
+        Math.abs(inputBounds.width - buttonBounds.width) <= 1 &&
+        Math.abs(inputBounds.left - buttonBounds.left) <= 1);
+
+    return { noOverlap, verticalWithSpacing };
+  })() : null;
   const bodyOverflow = getComputedStyle(document.body).overflowX;
   const rootOverflow = getComputedStyle(document.documentElement).overflowX;
   return {
@@ -287,6 +307,7 @@ const layoutAuditExpression = `(() => {
     overflowElements,
     brokenImageCount: brokenImages.length,
     tableContainers,
+    heroSearchLayout,
     dashboardMenuVisible: menuToggle ? getComputedStyle(menuToggle).display !== 'none' : null,
     errorMessage: document.querySelector('.alert-danger')?.textContent.trim() || null,
   };
@@ -409,6 +430,8 @@ async function auditRoute(client, baseUrl, route, viewport, screenshotDirectory,
     result.overflowElements.length > 0 ||
     result.brokenImageCount > 0 ||
     result.tableContainers.some((table) => !table.withinViewport || !table.scrollable) ||
+    result.heroSearchLayout?.noOverlap === false ||
+    result.heroSearchLayout?.verticalWithSpacing === false ||
     result.dashboardMenuInteraction?.passed === false ||
     result.navbarInteraction?.passed === false;
   if (takeScreenshot || hasIssue) {
@@ -567,6 +590,8 @@ async function main() {
         result.brokenImageCount ||
         result.errorMessage ||
         result.tableContainers.some((table) => !table.withinViewport || !table.scrollable) ||
+        result.heroSearchLayout?.noOverlap === false ||
+        result.heroSearchLayout?.verticalWithSpacing === false ||
         result.dashboardMenuInteraction?.passed === false ||
         result.navbarInteraction?.passed === false,
     );
