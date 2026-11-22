@@ -115,7 +115,7 @@ tests/unit/               Pure business/security tests
 tests/integration/        Express API and middleware boundary tests
 ```
 
-The Express application is exported from `src/index.js` for Vercel. The local-only listener lives in `src/server.js`, so importing the app in tests or a serverless runtime never opens a long-running port.
+`src/index.js` assembles the Express application. `src/app.js` exports both the testable application factory and a lazy Vercel request handler, while the local-only listener lives in `src/server.js`. Importing the app in tests or a serverless runtime never opens a long-running port.
 
 ## Security model
 
@@ -160,14 +160,18 @@ For real-database verification, point `TEST_DATABASE_URL` at the isolated `leafy
 ## Deploying to Vercel
 
 1. Push the repository to a private Git host.
-2. Import it into Vercel. Vercel detects the default Express export in `src/index.js`; no custom output directory is needed.
+2. Import it into Vercel. Vercel detects the default request handler in `src/app.js`; no custom output directory is needed.
 3. Provision hosted MySQL 8-compatible storage and external object storage in the same or a nearby region.
-4. Connect a public Vercel Blob store, then configure `DATABASE_URL`, `DATABASE_TLS=true`, `DATABASE_SSL_CA_BASE64`, `SESSION_SECRET`, `COOKIE_SECRET`, `BLOB_READ_WRITE_TOKEN`, `APP_ORIGIN`, `TRUST_PROXY=true` and any SMTP values as Vercel environment variables. Use a restricted application database user and base64-encode the provider's trusted CA PEM; production startup fails closed when verified database TLS is missing.
+4. Connect a public Vercel Blob store, then configure `DATABASE_URL`, `DATABASE_TLS=true`, `DATABASE_SSL_CA_BASE64`, `DATABASE_DIAGNOSTIC_TOKEN`, `SESSION_SECRET`, `COOKIE_SECRET`, `BLOB_READ_WRITE_TOKEN`, `APP_ORIGIN`, `TRUST_PROXY=true` and any SMTP values as Vercel environment variables. Use a restricted application database user and base64-encode the provider's trusted CA PEM; production startup fails closed when verified database TLS is missing. Generate the diagnostic token with at least 32 cryptographically random bytes and keep it server-side; it authorizes only sanitized error codes, never raw errors or credentials.
 5. Apply migrations through a controlled CI/administrative job, provision the first admin, deploy, and run role/checkout smoke tests against the hosted environment.
 
 For production provisioning, run migrations with the administrative connection and then run `npm run db:provision-user` with `DATABASE_ADMIN_URL`, a generated `DATABASE_APP_PASSWORD`, and `DATABASE_SSL_CA_BASE64`. Only the resulting restricted `leafy_app` URL belongs in the Vercel `DATABASE_URL`; never store the administrative URL in Vercel.
 
-`vercel.json` installs runtime dependencies only. Browser assets are versioned under `public/` and must be rebuilt and committed with `npm run build` whenever their source changes.
+Vercel installs build tooling, runs `npm run build`, and traces only the runtime packages into the deployed function. Browser assets are versioned under `public/` and must be rebuilt and committed with `npm run build` whenever their source changes.
+
+## Database backups
+
+Enable a recurring Railway volume backup as soon as the workspace is on a plan that supports scheduled backups, then test restoration into an isolated database. Railway Trial workspaces do not expose manual or scheduled volume backups. Until an upgrade, create encrypted off-platform dumps with `mysqldump --single-transaction --no-tablespaces` over verified TLS and retain multiple dated copies. Never treat an untested dump as a completed backup.
 
 Do not deploy a local MySQL Workbench connection: Workbench is a GUI, not a hosted database.
 
