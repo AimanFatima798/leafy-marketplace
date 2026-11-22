@@ -1,4 +1,25 @@
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import { isIP } from 'node:net';
+
+function headerValues(value) {
+  if (Array.isArray(value)) return value;
+  return typeof value === 'string' ? value.split(',') : [];
+}
+
+export function clientRateLimitKey(request) {
+  const candidates = [
+    request.ip,
+    ...headerValues(request.headers?.['x-vercel-forwarded-for']),
+    ...headerValues(request.headers?.['x-forwarded-for']),
+    request.headers?.['x-real-ip'],
+    request.socket?.remoteAddress,
+  ];
+  const address = candidates
+    .map((candidate) => (typeof candidate === 'string' ? candidate.trim() : ''))
+    .find((candidate) => isIP(candidate));
+
+  return address ? ipKeyGenerator(address) : 'unidentified-client';
+}
 
 function createLimiter({ windowMs, limit, message }) {
   return rateLimit({
@@ -8,7 +29,7 @@ function createLimiter({ windowMs, limit, message }) {
     legacyHeaders: false,
     skipSuccessfulRequests: false,
     keyGenerator(request) {
-      return ipKeyGenerator(request.ip);
+      return clientRateLimitKey(request);
     },
     handler(request, response) {
       response.status(429).json({
