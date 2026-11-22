@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import compression from 'compression';
-import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -26,6 +25,7 @@ import { createAccountService } from './services/account.service.js';
 import { createMailService } from './services/mail.service.js';
 import { createPlantImageStorage } from './services/plant-image-storage.service.js';
 import { createAuthenticationMiddleware } from './middleware/authentication.js';
+import { createSignedCookieParser } from './middleware/signed-cookies.js';
 import { csrfProtection } from './middleware/csrf.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createCatalogueRouter } from './routes/catalogue.routes.js';
@@ -137,7 +137,7 @@ export function createApp({ environment, database, logger, overrides = {} }) {
   app.use(compression());
   app.use(express.json({ limit: '100kb' }));
   app.use(express.urlencoded({ extended: false, limit: '100kb' }));
-  app.use(cookieParser(environment.COOKIE_SECRET));
+  app.use(createSignedCookieParser(environment.COOKIE_SECRET));
 
   app.use('/api/v1', createAuthenticationMiddleware({ repository: authRepository }));
   app.use('/api/v1', csrfProtection);
