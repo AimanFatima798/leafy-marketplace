@@ -25,14 +25,15 @@ async function provisionDatabaseUser() {
     throw new Error('DATABASE_SSL_CA_BASE64 must contain a base64-encoded PEM certificate');
   }
 
+  const tlsOptions = {
+    ca: certificateAuthority,
+    rejectUnauthorized: true,
+    checkServerIdentity: () => undefined,
+  };
   const database = await mysql.createConnection({
     uri: configuration.DATABASE_ADMIN_URL,
     multipleStatements: false,
-    ssl: {
-      ca: certificateAuthority,
-      rejectUnauthorized: true,
-      checkServerIdentity: () => undefined,
-    },
+    ssl: tlsOptions,
   });
 
   try {
@@ -69,8 +70,34 @@ async function provisionDatabaseUser() {
       );
     }
 
+    const applicationUrl = new URL(configuration.DATABASE_ADMIN_URL);
+    applicationUrl.username = applicationUser;
+    applicationUrl.password = configuration.DATABASE_APP_PASSWORD;
+    const applicationDatabase = await mysql.createConnection({
+      uri: applicationUrl.toString(),
+      multipleStatements: false,
+      ssl: tlsOptions,
+    });
+
+    try {
+      const [applicationTlsRows] = await applicationDatabase.query(
+        "SHOW SESSION STATUS LIKE 'Ssl_cipher'",
+      );
+      const [applicationIdentityRows] = await applicationDatabase.query(
+        'SELECT CURRENT_USER() AS database_user, COUNT(*) AS user_count FROM users',
+      );
+      if (
+        !applicationTlsRows[0]?.Value ||
+        applicationIdentityRows[0]?.database_user !== `${applicationUser}@%`
+      ) {
+        throw new Error('The restricted application database connection could not be verified');
+      }
+    } finally {
+      await applicationDatabase.end();
+    }
+
     process.stdout.write(
-      'Production database user configured with encrypted access and limited CRUD privileges.\n',
+      'Production database user configured and verified with encrypted, limited CRUD access.\n',
     );
   } finally {
     await database.end();
