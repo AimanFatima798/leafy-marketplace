@@ -1,3 +1,23 @@
+const orderStatusConditions = {
+  active: `EXISTS (
+    SELECT 1 FROM order_items status_oi
+    WHERE status_oi.order_id = o.id
+      AND status_oi.status IN ('pending', 'confirmed', 'packed', 'shipped')
+  )`,
+  delivered: `NOT EXISTS (
+    SELECT 1 FROM order_items status_oi
+    WHERE status_oi.order_id = o.id
+      AND status_oi.status IN ('pending', 'confirmed', 'packed', 'shipped')
+  ) AND EXISTS (
+    SELECT 1 FROM order_items delivered_oi
+    WHERE delivered_oi.order_id = o.id AND delivered_oi.status = 'delivered'
+  )`,
+  cancelled: `NOT EXISTS (
+    SELECT 1 FROM order_items status_oi
+    WHERE status_oi.order_id = o.id AND status_oi.status <> 'cancelled'
+  )`,
+};
+
 export function createAdminRepository(database) {
   return {
     async listNurseries({ status, search, pageSize, offset }) {
@@ -247,26 +267,38 @@ export function createAdminRepository(database) {
       return { items, total: Number(countRows[0].total) };
     },
 
-    async listOrders({ paymentStatus, search, pageSize, offset }) {
+    async listOrders({ statusGroup, paymentStatus, search, pageSize, offset }) {
       const conditions = [];
       const parameters = [];
+      if (orderStatusConditions[statusGroup]) {
+        conditions.push(orderStatusConditions[statusGroup]);
+      }
       if (paymentStatus) {
         conditions.push('o.payment_status = ?');
         parameters.push(paymentStatus);
       }
       if (search) {
-        conditions.push('(o.order_number LIKE ? OR u.email LIKE ?)');
-        parameters.push(`%${search}%`, `%${search}%`);
+        conditions.push(`(
+          o.order_number LIKE ? OR u.name LIKE ? OR u.email LIKE ? OR
+          EXISTS (
+            SELECT 1 FROM order_items search_oi
+            INNER JOIN nurseries search_n ON search_n.id = search_oi.nursery_id
+            WHERE search_oi.order_id = o.id AND search_n.name LIKE ?
+          )
+        )`);
+        parameters.push(...Array(4).fill(`%${search}%`));
       }
       const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
       const [items] = await database.execute(
         `SELECT o.id, o.order_number, o.total_amount, o.currency, o.payment_method,
                 o.payment_status, o.created_at, u.name AS customer_name, u.email AS customer_email,
+                GROUP_CONCAT(DISTINCT n.name ORDER BY n.name SEPARATOR ', ') AS nursery_names,
                 GROUP_CONCAT(oi.status ORDER BY oi.id) AS item_statuses,
                 SUM(oi.quantity) AS item_count
          FROM orders o
          INNER JOIN users u ON u.id = o.user_id
          INNER JOIN order_items oi ON oi.order_id = o.id
+         INNER JOIN nurseries n ON n.id = oi.nursery_id
          ${where}
          GROUP BY o.id
          ORDER BY o.created_at DESC, o.id DESC
@@ -274,11 +306,62 @@ export function createAdminRepository(database) {
         [...parameters, pageSize, offset],
       );
       const [countRows] = await database.execute(
-        `SELECT COUNT(*) AS total FROM orders o
-         INNER JOIN users u ON u.id = o.user_id ${where}`,
+        `SELECT COUNT(*) AS total
+         FROM orders o
+         INNER JOIN users u ON u.id = o.user_id
+         ${where}`,
         parameters,
       );
       return { items, total: Number(countRows[0].total) };
+    },
+
+    async getOrder(orderId) {
+      const connection = await database.getConnection();
+      try {
+        await connection.beginTransaction();
+        const [orders] = await connection.execute(
+          `SELECT o.id, o.order_number, o.delivery_name, o.phone, o.address_snapshot,
+                  o.subtotal_amount, o.delivery_amount, o.total_amount, o.currency,
+                  o.payment_method, o.payment_status, o.created_at, o.updated_at,
+                  u.id AS customer_id, u.name AS customer_name, u.email AS customer_email
+           FROM orders o
+           INNER JOIN users u ON u.id = o.user_id
+           WHERE o.id = ? LIMIT 1`,
+          [orderId],
+        );
+        if (!orders[0]) {
+          await connection.rollback();
+          return null;
+        }
+        const [items] = await connection.execute(
+          `SELECT oi.id, oi.plant_id, oi.nursery_id, oi.product_name_snapshot,
+                  oi.unit_price_snapshot, oi.quantity, oi.status, oi.created_at, oi.updated_at,
+                  n.name AS nursery_name
+           FROM order_items oi
+           INNER JOIN nurseries n ON n.id = oi.nursery_id
+           WHERE oi.order_id = ?
+           ORDER BY oi.id`,
+          [orderId],
+        );
+        const [history] = await connection.execute(
+          `SELECT h.id, h.order_item_id, h.old_status, h.new_status, h.note, h.changed_at,
+                  oi.product_name_snapshot,
+                  u.name AS changed_by_name
+           FROM order_item_status_history h
+           INNER JOIN order_items oi ON oi.id = h.order_item_id
+           INNER JOIN users u ON u.id = h.changed_by
+           WHERE oi.order_id = ?
+           ORDER BY h.changed_at, h.id`,
+          [orderId],
+        );
+        await connection.commit();
+        return { ...orders[0], items, history };
+      } catch (error) {
+        await connection.rollback();
+        throw error;
+      } finally {
+        connection.release();
+      }
     },
 
     async reports() {

@@ -195,8 +195,8 @@ export function createCommerceService(repository) {
       }
       return identifiers(result);
     },
-    async listNurseryOrderItems(nurseryId, status, pagination) {
-      const result = await repository.listNurseryOrderItems(nurseryId, status, pagination);
+    async listNurseryOrderItems(nurseryId, filters, pagination) {
+      const result = await repository.listNurseryOrderItems(nurseryId, filters, pagination);
       return {
         items: result.items.map((item) => ({
           ...identifiers(item),

@@ -43,6 +43,11 @@ function createContext(identity = null) {
     listUsers: vi.fn(),
     updateUserStatus: vi.fn(),
     moderatePlant: vi.fn(),
+    listOrders: vi.fn().mockResolvedValue({
+      items: [],
+      meta: { page: 1, pageSize: 20, total: 0, totalPages: 0 },
+    }),
+    order: vi.fn().mockResolvedValue({ id: '12', order_number: 'LFY-TEST' }),
     reports: vi.fn().mockResolvedValue({ customers: 12 }),
   };
   const app = createApp({
@@ -151,5 +156,63 @@ describe('catalogue, nursery and admin route boundaries', () => {
     expect(response.status).toBe(200);
     expect(response.body.data.customers).toBe(12);
     expect(adminService.reports).toHaveBeenCalledOnce();
+  });
+
+  it('passes validated order groups to the admin service', async () => {
+    const identity = {
+      id: 1,
+      name: 'Admin',
+      email: 'admin@example.com',
+      role: 'admin',
+      status: 'active',
+    };
+    const { app, adminService } = createContext(identity);
+    const agent = request.agent(app);
+    await signIn(agent);
+
+    const response = await agent.get('/api/v1/admin/orders?statusGroup=cancelled&pageSize=25');
+
+    expect(response.status).toBe(200);
+    expect(adminService.listOrders).toHaveBeenCalledWith(
+      { statusGroup: 'cancelled' },
+      { page: 1, pageSize: 25, offset: 0 },
+    );
+  });
+
+  it('rejects unknown order groups before querying the service', async () => {
+    const identity = {
+      id: 1,
+      name: 'Admin',
+      email: 'admin@example.com',
+      role: 'admin',
+      status: 'active',
+    };
+    const { app, adminService } = createContext(identity);
+    const agent = request.agent(app);
+    await signIn(agent);
+
+    const response = await agent.get('/api/v1/admin/orders?statusGroup=deleted');
+
+    expect(response.status).toBe(422);
+    expect(adminService.listOrders).not.toHaveBeenCalled();
+  });
+
+  it('allows admins to open complete order details by numeric ID', async () => {
+    const identity = {
+      id: 1,
+      name: 'Admin',
+      email: 'admin@example.com',
+      role: 'admin',
+      status: 'active',
+    };
+    const { app, adminService } = createContext(identity);
+    const agent = request.agent(app);
+    await signIn(agent);
+
+    const response = await agent.get('/api/v1/admin/orders/12');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.order_number).toBe('LFY-TEST');
+    expect(adminService.order).toHaveBeenCalledWith('12');
   });
 });

@@ -111,8 +111,9 @@ export function createNurseryRouter({ service, commerceService, operationsServic
     '/order-items',
     requireApprovedNursery,
     asyncHandler(async (request, response) => {
-      const { status } = z
+      const filters = z
         .object({
+          view: z.enum(['all', 'active', 'delivered', 'cancelled']).default('active'),
           status: z
             .enum(['pending', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled'])
             .optional(),
@@ -121,7 +122,7 @@ export function createNurseryRouter({ service, commerceService, operationsServic
       const pagination = parsePagination(request.query);
       const result = await commerceService.listNurseryOrderItems(
         request.identity.nursery.id,
-        status,
+        filters,
         pagination,
       );
       sendSuccess(response, result.items, 200, result.meta);

@@ -415,8 +415,16 @@ export function createCommerceRepository(database) {
       }
     },
 
-    async listNurseryOrderItems(nurseryId, status, pagination) {
-      const statusCondition = status ? 'AND oi.status = ?' : '';
+    async listNurseryOrderItems(nurseryId, { status, view }, pagination) {
+      const viewConditions = {
+        active: "AND oi.status IN ('pending', 'confirmed', 'packed', 'shipped')",
+        delivered: "AND oi.status = 'delivered'",
+        cancelled: "AND oi.status = 'cancelled'",
+        all: '',
+      };
+      const statusCondition = status
+        ? 'AND oi.status = ?'
+        : (viewConditions[view] ?? viewConditions.active);
       const parameters = status ? [nurseryId, status] : [nurseryId];
       const [items] = await database.execute(
         `SELECT oi.id, oi.order_id, oi.product_name_snapshot, oi.unit_price_snapshot,
@@ -467,11 +475,25 @@ export function createCommerceRepository(database) {
           nextStatus,
           itemId,
         ]);
-        if (nextStatus === 'cancelled' && item.plant_id) {
-          await connection.execute(
-            'UPDATE plants SET stock_quantity = stock_quantity + ? WHERE id = ?',
-            [item.quantity, item.plant_id],
+        if (nextStatus === 'cancelled') {
+          if (item.plant_id) {
+            await connection.execute(
+              'UPDATE plants SET stock_quantity = stock_quantity + ? WHERE id = ?',
+              [item.quantity, item.plant_id],
+            );
+          }
+          const [remainingItems] = await connection.execute(
+            `SELECT COUNT(*) AS active_count
+             FROM order_items
+             WHERE order_id = ? AND status <> 'cancelled'`,
+            [item.order_id],
           );
+          if (Number(remainingItems[0].active_count) === 0) {
+            await connection.execute(
+              "UPDATE orders SET payment_status = 'cancelled' WHERE id = ? AND payment_status = 'pending'",
+              [item.order_id],
+            );
+          }
         }
         await connection.execute(
           `INSERT INTO order_item_status_history

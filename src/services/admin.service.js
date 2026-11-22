@@ -5,7 +5,15 @@ import { deriveOrderStatus } from '../lib/order-status.js';
 
 function serializeIds(value) {
   const result = { ...value };
-  for (const key of ['id', 'owner_id']) {
+  for (const key of [
+    'id',
+    'owner_id',
+    'customer_id',
+    'order_id',
+    'order_item_id',
+    'plant_id',
+    'nursery_id',
+  ]) {
     if (result[key] !== undefined) result[key] = String(result[key]);
   }
   if (result.plant_count !== undefined) result.plant_count = Number(result.plant_count);
@@ -119,6 +127,29 @@ export function createAdminService(repository) {
           item_statuses: undefined,
         })),
         meta: paginationMeta({ ...pagination, total: result.total }),
+      };
+    },
+    async order(orderId) {
+      const order = await repository.getOrder(orderId);
+      if (!order) {
+        throw new ApplicationError({
+          code: 'ORDER_NOT_FOUND',
+          message: 'Order not found.',
+          status: 404,
+        });
+      }
+      return {
+        ...serializeIds(order),
+        subtotal_amount: String(order.subtotal_amount),
+        delivery_amount: String(order.delivery_amount),
+        total_amount: String(order.total_amount),
+        status: deriveOrderStatus(order.items.map((item) => item.status)),
+        items: order.items.map((item) => ({
+          ...serializeIds(item),
+          unit_price_snapshot: String(item.unit_price_snapshot),
+          quantity: Number(item.quantity),
+        })),
+        history: order.history.map(serializeIds),
       };
     },
     async reports() {

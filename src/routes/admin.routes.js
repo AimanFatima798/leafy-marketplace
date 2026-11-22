@@ -154,6 +154,7 @@ export function createAdminRouter({ service }) {
     asyncHandler(async (request, response) => {
       const filters = z
         .object({
+          statusGroup: z.enum(['all', 'active', 'delivered', 'cancelled']).default('all'),
           paymentStatus: z.enum(['pending', 'paid', 'failed', 'cancelled']).optional(),
           search: z.string().trim().min(1).max(100).optional(),
         })
@@ -161,6 +162,17 @@ export function createAdminRouter({ service }) {
       const pagination = parsePagination(request.query);
       const result = await service.listOrders(filters, pagination);
       sendSuccess(response, result.items, 200, result.meta);
+    }),
+  );
+
+  router.get(
+    '/orders/:id',
+    asyncHandler(async (request, response) => {
+      const orderId = z
+        .string()
+        .regex(/^[1-9][0-9]*$/)
+        .parse(request.params.id);
+      sendSuccess(response, await service.order(orderId));
     }),
   );
 
