@@ -31,8 +31,13 @@ function createContext(identity = null) {
   const nurseryService = {
     profile: vi.fn(),
     listPlants: vi.fn().mockResolvedValue({ items: [], meta: {} }),
+    plant: vi.fn().mockResolvedValue({ id: '4', name: 'Fern', images: [] }),
     createPlant: vi.fn().mockResolvedValue({ id: '4', name: 'Fern' }),
-    updatePlant: vi.fn(),
+    updatePlant: vi.fn().mockResolvedValue({ id: '4', name: 'Fern' }),
+  };
+  const imageStorage = {
+    configuration: vi.fn().mockReturnValue({ configured: true, maxImages: 5 }),
+    createClientUpload: vi.fn().mockResolvedValue({ clientToken: 'scoped-upload-token' }),
   };
   const adminService = {
     listNurseries: vi.fn(),
@@ -59,10 +64,11 @@ function createContext(identity = null) {
       authService,
       catalogueService,
       nurseryService,
+      imageStorage,
       adminService,
     },
   });
-  return { app, catalogueService, nurseryService, adminService };
+  return { app, catalogueService, nurseryService, imageStorage, adminService };
 }
 
 async function signIn(agent) {
@@ -119,6 +125,108 @@ describe('catalogue, nursery and admin route boundaries', () => {
 
     expect(response.status).toBe(403);
     expect(response.body.error.code).toBe('NURSERY_NOT_APPROVED');
+    expect(nurseryService.createPlant).not.toHaveBeenCalled();
+  });
+
+  it('returns upload configuration only to an authenticated nursery owner', async () => {
+    const identity = {
+      id: 7,
+      name: 'Owner',
+      email: 'owner@example.com',
+      role: 'nursery_owner',
+      status: 'active',
+      nursery_id: 3,
+      nursery_status: 'approved',
+    };
+    const { app } = createContext(identity);
+    const anonymous = await request(app).get('/api/v1/nursery/plant-images/configuration');
+    expect(anonymous.status).toBe(401);
+
+    const agent = request.agent(app);
+    await signIn(agent);
+    const response = await agent.get('/api/v1/nursery/plant-images/configuration');
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      configured: true,
+      uploadPrefix: 'nurseries/3/plant-images',
+    });
+  });
+
+  it('protects upload tokens with approval, authentication and CSRF', async () => {
+    const identity = {
+      id: 7,
+      name: 'Owner',
+      email: 'owner@example.com',
+      role: 'nursery_owner',
+      status: 'active',
+      nursery_id: 3,
+      nursery_status: 'approved',
+    };
+    const { app, imageStorage } = createContext(identity);
+    const agent = request.agent(app);
+    const token = await signIn(agent);
+    const noCsrf = await agent
+      .post('/api/v1/nursery/plant-images/upload')
+      .set('Origin', environment.APP_ORIGIN)
+      .send({ type: 'blob.generate-client-token' });
+    expect(noCsrf.status).toBe(403);
+
+    const response = await agent
+      .post('/api/v1/nursery/plant-images/upload')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', token)
+      .send({ type: 'blob.generate-client-token' });
+    expect(response.status).toBe(200);
+    expect(response.body.clientToken).toBe('scoped-upload-token');
+    expect(imageStorage.createClientUpload).toHaveBeenCalledWith(expect.anything(), '3');
+  });
+
+  it('rejects more than five images and retained image IDs on new listings', async () => {
+    const identity = {
+      id: 7,
+      name: 'Owner',
+      email: 'owner@example.com',
+      role: 'nursery_owner',
+      status: 'active',
+      nursery_id: 3,
+      nursery_status: 'approved',
+    };
+    const { app, nurseryService } = createContext(identity);
+    const agent = request.agent(app);
+    const token = await signIn(agent);
+    const basePlant = {
+      categoryId: '1',
+      name: 'Fern',
+      price: 900,
+      currency: 'PKR',
+      stockQuantity: 5,
+      lowStockThreshold: 1,
+      description: 'A healthy green fern for shaded indoor spaces.',
+      plantType: 'indoor',
+      lightLevel: 'low',
+      soilInfo: 'Moist, draining soil',
+      careInfo: 'Water when the surface begins to dry.',
+      status: 'active',
+    };
+    const image = {
+      url: 'https://store.public.blob.vercel-storage.com/fern.jpg',
+      pathname: 'nurseries/3/plant-images/123e4567-e89b-42d3-a456-426614174000/fern.jpg',
+      originalFilename: 'fern.jpg',
+      altText: 'Healthy fern',
+    };
+    const tooMany = await agent
+      .post('/api/v1/nursery/plants')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', token)
+      .send({ ...basePlant, images: Array.from({ length: 6 }, () => image) });
+    expect(tooMany.status).toBe(422);
+
+    const retained = await agent
+      .post('/api/v1/nursery/plants')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', token)
+      .send({ ...basePlant, images: [{ id: '9', altText: 'Another listing image' }] });
+    expect(retained.status).toBe(422);
     expect(nurseryService.createPlant).not.toHaveBeenCalled();
   });
 

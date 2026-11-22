@@ -16,6 +16,7 @@ Leafy is a responsive multi-vendor plant marketplace and personal plant-care app
 - Node.js 22 or newer
 - MySQL Server 8 or newer (MySQL Workbench is useful for administration, but the MySQL Server service must also be running)
 - npm
+- A public Vercel Blob store for nursery plant-image uploads
 
 ## Local setup
 
@@ -75,6 +76,12 @@ Leafy is a responsive multi-vendor plant marketplace and personal plant-care app
 
 PowerShell on some Windows systems blocks `npm.ps1`; `npm.cmd` runs the same npm CLI without changing the machine's execution policy.
 
+### Plant image uploads
+
+Create a public Blob store in the Vercel project and set `BLOB_READ_WRITE_TOKEN` in the server environment. For local testing, copy the same token into the ignored `.env` file. If the token is absent, listing fields and existing images remain editable, but the form clearly disables new uploads instead of writing files locally or pretending an upload succeeded.
+
+Nursery images upload directly from the browser to Vercel Blob with a short-lived, server-issued token. The server limits the token to the authenticated nursery's path, JPG/PNG/WebP, 5 MB per file and five images per listing. It then verifies Blob metadata and file signatures before storing only the URL, storage key, content type, original filename and size in MySQL. Temporary uploads expire after one day unless a listing is saved successfully. Raw image binaries and storage credentials never enter MySQL or frontend code.
+
 ## Commands
 
 | Command                            | Purpose                                         |
@@ -85,6 +92,7 @@ PowerShell on some Windows systems blocks `npm.ps1`; `npm.cmd` runs the same npm
 | `npm.cmd run db:migrate`           | Apply checksummed SQL migrations                |
 | `npm.cmd run admin:provision`      | Create the initial non-public admin account     |
 | `npm.cmd run db:seed`              | Seed repeatable demo data using local passwords |
+| `npm.cmd run db:verify-images`     | Verify image persistence in the test database   |
 | `npm.cmd test`                     | Run all tests                                   |
 | `npm.cmd run test:coverage`        | Run tests with coverage                         |
 | `npm.cmd run lint`                 | Run ESLint                                      |
@@ -141,7 +149,7 @@ Customer cancellation locks the order and all items in one MySQL transaction, al
 
 Password reset delivery is enabled only when all SMTP variables are configured. If SMTP is unavailable, Leafy returns a clear service-unavailable response and never exposes reset tokens in responses or logs.
 
-The included demo images are optimized local WebP assets. Production uploads should use an S3-compatible object store configured through environment variables; Vercel's local function filesystem is not persistent.
+The included seed images remain optimized local WebP assets. Nursery uploads use Vercel Blob because Vercel Functions do not provide persistent local file storage. The first ordered `plant_images` record is used as the Shop and Inventory thumbnail; all records are shown on Plant Details and in Edit Plant.
 
 ## Testing
 
@@ -154,7 +162,7 @@ For real-database verification, point `TEST_DATABASE_URL` at the isolated `leafy
 1. Push the repository to a private Git host.
 2. Import it into Vercel. Vercel detects the default Express export in `src/index.js`; no custom output directory is needed.
 3. Provision hosted MySQL 8-compatible storage and external object storage in the same or a nearby region.
-4. Configure `DATABASE_URL`, `SESSION_SECRET`, `COOKIE_SECRET`, `APP_ORIGIN`, `TRUST_PROXY=true`, SMTP values and storage values as Vercel environment variables.
+4. Connect a public Vercel Blob store, then configure `DATABASE_URL`, `SESSION_SECRET`, `COOKIE_SECRET`, `BLOB_READ_WRITE_TOKEN`, `APP_ORIGIN`, `TRUST_PROXY=true` and any SMTP values as Vercel environment variables.
 5. Apply migrations through a controlled CI/administrative job, provision the first admin, deploy, and run role/checkout smoke tests against the hosted environment.
 
 Do not deploy a local MySQL Workbench connection: Workbench is a GUI, not a hosted database.

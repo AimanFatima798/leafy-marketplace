@@ -55,6 +55,36 @@ describe('frontend output encoding', () => {
     expect(styles).not.toMatch(/\.hero-image\s*{[^}]*min-width:\s*50vw/s);
   });
 
+  it('uses the reusable five-image upload UI for nursery add and edit forms', async () => {
+    const [pages, imageModule, app] = await Promise.all([
+      fs.readFile(new URL('../../public/js/pages/nursery.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/plant-images.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
+    ]);
+
+    expect(pages).toContain('Upload Plant Images');
+    expect(pages).toContain('Choose Images');
+    expect(pages).toContain('image/jpeg,image/png,image/webp');
+    expect(pages).not.toMatch(/Image URL|name="imageUrl"/i);
+    expect(imageModule).toContain('const MAX_IMAGES = 5');
+    expect(imageModule).toContain('const MAX_SIZE_BYTES = 5 * 1024 * 1024');
+    expect(imageModule).toContain('Main image');
+    expect(imageModule).toContain('data-replace-image');
+    expect(app).toContain('editPlantPage(match[1])');
+    expect(app).toContain('uploadPlantImages(form)');
+  });
+
+  it('stores image URLs and metadata without binary image columns', async () => {
+    const migration = await fs.readFile(
+      new URL('../../database/migrations/003_plant_image_uploads.sql', import.meta.url),
+      'utf8',
+    );
+    expect(migration).toContain('storage_provider');
+    expect(migration).toContain('content_type');
+    expect(migration).toContain('size_bytes');
+    expect(migration).not.toMatch(/\b(BLOB|MEDIUMBLOB|LONGBLOB|VARBINARY)\b/);
+  });
+
   it('exposes database-backed admin order sections and detail navigation', async () => {
     const [adminPages, app] = await Promise.all([
       fs.readFile(new URL('../../public/js/pages/admin.pages.js', import.meta.url), 'utf8'),

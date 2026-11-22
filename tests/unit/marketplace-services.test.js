@@ -14,12 +14,45 @@ describe('marketplace services', () => {
   });
 
   it('does not reveal whether a missing plant belongs to another nursery', async () => {
-    const service = createNurseryService({ updatePlant: vi.fn().mockResolvedValue(null) });
+    const service = createNurseryService({ getOwnedPlant: vi.fn().mockResolvedValue(null) });
 
     await expect(service.updatePlant('3', '99', { name: 'Changed' })).rejects.toMatchObject({
       code: 'PLANT_NOT_FOUND',
       status: 404,
     });
+  });
+
+  it('preserves selected images and deletes only explicitly removed Blob images after an edit', async () => {
+    const existingImages = [
+      { id: 10, storage_provider: 'static', storage_key: null },
+      { id: 11, storage_provider: 'vercel_blob', storage_key: 'nurseries/3/old.webp' },
+    ];
+    const repository = {
+      getOwnedPlant: vi.fn().mockResolvedValue({ id: 9, images: existingImages }),
+      updatePlant: vi.fn().mockResolvedValue({
+        plant: {
+          id: 9,
+          price: '100.00',
+          stock_quantity: 2,
+          low_stock_threshold: 1,
+          images: [{ ...existingImages[0], alt_text: 'Kept plant', sort_order: 0 }],
+        },
+        removedImages: [existingImages[1]],
+      }),
+    };
+    const imageStorage = { verifyAndFinalize: vi.fn(), delete: vi.fn() };
+    const service = createNurseryService(repository, { imageStorage, logger: { error: vi.fn() } });
+
+    const result = await service.updatePlant('3', '9', {
+      images: [{ id: '10', altText: 'Kept plant' }],
+    });
+
+    expect(repository.updatePlant).toHaveBeenCalledWith('3', '9', {
+      images: [{ id: '10', altText: 'Kept plant' }],
+    });
+    expect(imageStorage.verifyAndFinalize).not.toHaveBeenCalled();
+    expect(imageStorage.delete).toHaveBeenCalledWith([existingImages[1]]);
+    expect(result.images[0].id).toBe('10');
   });
 
   it('prevents administrators from suspending their own account', async () => {
