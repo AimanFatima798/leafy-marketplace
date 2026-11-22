@@ -6,7 +6,7 @@ export const SESSION_COOKIE_NAME = 'leafy_session';
 
 export function createAuthenticationMiddleware({ repository }) {
   return async function attachIdentity(request, response, next) {
-    const token = request.signedCookies[SESSION_COOKIE_NAME];
+    const token = request.signedCookies?.[SESSION_COOKIE_NAME];
     if (!token || token === false) {
       request.identity = null;
       return next();
