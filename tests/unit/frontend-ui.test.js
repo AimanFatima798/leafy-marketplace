@@ -55,6 +55,20 @@ describe('frontend output encoding', () => {
     expect(styles).not.toMatch(/\.hero-image\s*{[^}]*min-width:\s*50vw/s);
   });
 
+  it('renders the homepage shell before public catalogue requests complete', async () => {
+    const [homePages, app] = await Promise.all([
+      fs.readFile(new URL('../../public/js/pages/public.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
+    ]);
+
+    expect(homePages).toContain('export function homePage()');
+    expect(homePages).toContain('afterRender()');
+    expect(homePages).toContain('void hydrateHomeCollections()');
+    expect(homePages).toContain('data-home-featured');
+    expect(app).toContain('const identityPromise = loadIdentity()');
+    expect(app).toContain('page.afterRender?.();');
+  });
+
   it('renders one reusable accessible mobile menu for every dashboard', () => {
     const markup = dashboardLayout({
       title: 'Overview',

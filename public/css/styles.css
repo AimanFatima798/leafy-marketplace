@@ -623,6 +623,42 @@ main:focus {
   padding: 1.25rem;
 }
 
+.plant-card-placeholder {
+  pointer-events: none;
+}
+
+.plant-card-placeholder .plant-card-image,
+.plant-card-placeholder .plant-card-body span {
+  background: linear-gradient(90deg, var(--leafy-beige) 25%, #f9f7f2 50%, var(--leafy-beige) 75%);
+  background-size: 200% 100%;
+  animation: leafy-loading 1.4s ease-in-out infinite;
+}
+
+.plant-card-placeholder .plant-card-body {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.plant-card-placeholder .plant-card-body span {
+  display: block;
+  height: 0.9rem;
+  border-radius: 999px;
+}
+
+.plant-card-placeholder .plant-card-body span:nth-child(2) {
+  width: 72%;
+}
+
+.plant-card-placeholder .plant-card-body span:nth-child(3) {
+  width: 46%;
+}
+
+@keyframes leafy-loading {
+  to {
+    background-position: -200% 0;
+  }
+}
+
 .plant-card-body h3 {
   margin-bottom: 0.15rem;
   font-size: 1.2rem;
@@ -2133,5 +2169,6 @@ dd,
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }

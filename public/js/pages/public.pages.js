@@ -1,19 +1,53 @@
 import { api } from '../api.js';
 import { emptyView, errorView, escapeHtml, formatMoney, plantCard, safeImageUrl } from '../ui.js';
 
-export async function homePage() {
-  let featured = [];
-  let categories = [];
+const homeCategoryFallback = ['Indoor plants', 'Outdoor plants', 'Low-light plants', 'Easy care'];
+
+function homeCategoryLinks(categories = []) {
+  const source = categories.length ? categories.slice(0, 6) : homeCategoryFallback;
+  return source
+    .map((category) => {
+      if (typeof category === 'string') {
+        return `<a class="category-pill" href="/shop?search=${encodeURIComponent(category)}" data-link><span>${category}</span><small>Explore</small></a>`;
+      }
+      return `<a class="category-pill" href="/shop?category=${escapeHtml(category.slug)}" data-link><span>${escapeHtml(category.name)}</span><small>${category.plant_count} plants</small></a>`;
+    })
+    .join('');
+}
+
+function homePlantPlaceholders() {
+  return `<div class="plant-grid" aria-hidden="true">${Array.from(
+    { length: 3 },
+    () =>
+      '<article class="plant-card plant-card-placeholder"><div class="plant-card-image"></div><div class="plant-card-body"><span></span><span></span><span></span></div></article>',
+  ).join('')}</div>`;
+}
+
+async function hydrateHomeCollections() {
   try {
     const [plants, categoryResponse] = await Promise.all([
       api('/plants?featured=true&pageSize=3'),
       api('/plants/categories'),
     ]);
-    featured = plants.data;
-    categories = categoryResponse.data;
+    const categories = document.querySelector('[data-home-categories]');
+    const featured = document.querySelector('[data-home-featured]');
+    if (categories) categories.innerHTML = homeCategoryLinks(categoryResponse.data);
+    if (featured) {
+      featured.innerHTML = plants.data.length
+        ? `<div class="plant-grid">${plants.data.map((plant) => plantCard(plant)).join('')}</div>`
+        : emptyView(
+            'The greenhouse is being prepared',
+            'Connect and seed MySQL to see featured plants here.',
+            '<a class="btn btn-primary" href="/shop" data-link>Open the shop</a>',
+          );
+      featured.removeAttribute('aria-busy');
+    }
   } catch {
-    // The landing page remains useful while a local database is being configured.
+    // Keep the useful default collections when the catalogue is temporarily unavailable.
   }
+}
+
+export function homePage() {
   return {
     title: 'Grow Green, Live Better',
     html: `<section class="hero-section">
@@ -34,26 +68,11 @@ export async function homePage() {
     </section>
     <section class="section container">
       <div class="section-heading"><div><p class="eyebrow">Find your fit</p><h2>Shop by collection</h2></div><a href="/shop" data-link>View all plants</a></div>
-      <div class="category-row">${
-        categories.length
-          ? categories
-              .slice(0, 6)
-              .map(
-                (category) =>
-                  `<a class="category-pill" href="/shop?category=${escapeHtml(category.slug)}" data-link><span>${escapeHtml(category.name)}</span><small>${category.plant_count} plants</small></a>`,
-              )
-              .join('')
-          : ['Indoor plants', 'Outdoor plants', 'Low-light plants', 'Easy care']
-              .map(
-                (name) =>
-                  `<a class="category-pill" href="/shop?search=${encodeURIComponent(name)}" data-link><span>${name}</span><small>Explore</small></a>`,
-              )
-              .join('')
-      }</div>
+      <div class="category-row" data-home-categories>${homeCategoryLinks()}</div>
     </section>
     <section class="section section-soft"><div class="container">
       <div class="section-heading"><div><p class="eyebrow">Fresh from our nurseries</p><h2>Plants worth meeting</h2></div><a href="/shop" data-link>Shop the collection</a></div>
-      ${featured.length ? `<div class="plant-grid">${featured.map((plant) => plantCard(plant)).join('')}</div>` : emptyView('The greenhouse is being prepared', 'Connect and seed MySQL to see featured plants here.', '<a class="btn btn-primary" href="/shop" data-link>Open the shop</a>')}
+      <div data-home-featured aria-live="polite" aria-busy="true">${homePlantPlaceholders()}</div>
     </div></section>
     <section class="section container why-grid">
       <div><p class="eyebrow">Why Leafy</p><h2>Good plants. Clear choices. Local growers.</h2><p>We keep the marketplace simple: useful filters, seller transparency and care notes you can adapt to your space.</p></div>
@@ -63,6 +82,9 @@ export async function homePage() {
         <article><span>03</span><div><h3>Remember your routine</h3><p>Add delivered plants to your garden and create your own gentle reminders.</p></div></article>
       </div>
     </section>`,
+    afterRender() {
+      void hydrateHomeCollections();
+    },
   };
 }
 

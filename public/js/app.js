@@ -48,7 +48,7 @@ const main = document.querySelector('#main-content');
 const accountActions = document.querySelector('#account-actions');
 document.querySelector('#current-year').textContent = new Date().getFullYear();
 
-const state = { user: null };
+const state = { user: null, identityLoaded: false };
 
 function setDashboardMenu(open, { restoreFocus = false } = {}) {
   const shell = document.querySelector('.dashboard-shell');
@@ -128,8 +128,10 @@ async function loadIdentity() {
   } catch (error) {
     if (error.status !== 401) throw error;
     state.user = null;
+  } finally {
+    state.identityLoaded = true;
+    updateNavigation();
   }
-  updateNavigation();
 }
 
 function guard(pathname) {
@@ -143,6 +145,11 @@ function guard(pathname) {
 
 async function render() {
   const url = new URL(window.location.href);
+  const requiresIdentity = /^(\/customer|\/nursery|\/admin)/.test(url.pathname);
+  if (requiresIdentity && !state.identityLoaded) {
+    await identityPromise;
+    return render();
+  }
   const redirect = guard(url.pathname);
   if (redirect) return navigate(redirect, true);
   const route = routes.find(([pattern]) => pattern.test(url.pathname));
@@ -166,6 +173,7 @@ async function render() {
     setDashboardMenu(false);
     setCurrentNavigation(url.pathname);
     main.focus({ preventScroll: true });
+    page.afterRender?.();
   } catch (error) {
     if (error.status === 401) {
       state.user = null;
@@ -582,10 +590,10 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') setDashboardMenu(false, { restoreFocus: true });
 });
 
-loadIdentity()
-  .then(render)
-  .catch((error) => {
-    main.innerHTML = `<section class="container section">${errorView(error)}</section>`;
-  });
+const identityPromise = loadIdentity().catch((error) => {
+  main.innerHTML = `<section class="container section">${errorView(error)}</section>`;
+});
+
+render();
 
 export { ApiError, state };
