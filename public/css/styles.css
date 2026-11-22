@@ -24,6 +24,159 @@
     sans-serif;
 }
 
+.plant-image-upload {
+  margin-top: 0.5rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px dashed rgba(38, 78, 57, 0.3);
+  border-radius: 1.1rem;
+  background: rgba(246, 242, 229, 0.56);
+}
+
+.plant-image-upload-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.plant-image-upload-heading h2 {
+  margin: 0.1rem 0 0.35rem;
+  font-size: clamp(1.15rem, 2vw, 1.4rem);
+}
+
+.plant-image-upload-heading p:not(.eyebrow) {
+  max-width: 42rem;
+  margin: 0;
+  color: var(--leafy-muted);
+}
+
+.plant-image-upload-heading > span {
+  flex: 0 0 auto;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  background: var(--leafy-cream);
+  color: var(--leafy-green);
+  font-weight: 700;
+}
+
+.choose-images-button {
+  margin-right: 0.65rem;
+  cursor: pointer;
+}
+
+.choose-images-button.disabled {
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+.image-format-hint {
+  color: var(--leafy-muted);
+  font-size: 0.9rem;
+}
+
+.configuration-notice {
+  margin-bottom: 1rem;
+  padding: 0.85rem 1rem;
+  border-left: 4px solid #9c6a25;
+  border-radius: 0.55rem;
+  background: #fff4dc;
+  color: #684416;
+}
+
+.image-upload-feedback {
+  min-height: 1.5rem;
+  margin-top: 0.55rem;
+  color: var(--bs-danger);
+  font-size: 0.9rem;
+}
+
+.image-upload-feedback.progress {
+  color: var(--leafy-green);
+}
+
+.plant-image-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.plant-image-preview {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid rgba(38, 78, 57, 0.14);
+  border-radius: 0.9rem;
+  background: #fff;
+}
+
+.plant-image-preview-media {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1;
+  margin-bottom: 0.7rem;
+  border-radius: 0.7rem;
+  background: var(--leafy-cream);
+}
+
+.plant-image-preview-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.main-image-badge {
+  position: absolute;
+  left: 0.55rem;
+  bottom: 0.55rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(31, 70, 51, 0.92);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.plant-image-preview label {
+  font-size: 0.82rem;
+}
+
+.plant-image-preview input {
+  margin-top: 0.3rem;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.88rem;
+}
+
+.plant-image-actions,
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.plant-image-actions {
+  justify-content: space-between;
+  margin-top: 0.65rem;
+}
+
+@media (max-width: 575.98px) {
+  .plant-image-upload-heading {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .plant-image-preview-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .choose-images-button {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+    margin: 0 0 0.5rem;
+  }
+}
+
 html {
   scroll-behavior: smooth;
 }

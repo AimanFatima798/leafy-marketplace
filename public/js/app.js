@@ -19,6 +19,7 @@ import {
   wishlistPage,
 } from './pages/customer.pages.js';
 import {
+  editPlantPage,
   newPlantPage,
   nurseryOrdersPage,
   nurseryOverviewPage,
@@ -26,6 +27,12 @@ import {
   nurseryProfilePage,
   nurseryReportsPage,
 } from './pages/nursery.pages.js';
+import {
+  handlePlantImageChange,
+  handlePlantImageClick,
+  initializePlantImageForms,
+  uploadPlantImages,
+} from './plant-images.js';
 import {
   adminCategoriesPage,
   adminNurseriesPage,
@@ -66,6 +73,7 @@ const routes = [
   [/^\/nursery\/profile$/, () => nurseryProfilePage()],
   [/^\/nursery\/plants$/, () => nurseryPlantsPage()],
   [/^\/nursery\/plants\/new$/, () => newPlantPage()],
+  [/^\/nursery\/plants\/([1-9][0-9]*)\/edit$/, (_url, match) => editPlantPage(match[1])],
   [/^\/nursery\/orders$/, (url) => nurseryOrdersPage(url)],
   [/^\/nursery\/reports$/, (url) => nurseryReportsPage(url)],
   [/^\/admin$/, () => adminOverviewPage()],
@@ -135,6 +143,7 @@ async function render() {
     const page = await route[1](url, match);
     document.title = `${page.title} · Leafy`;
     main.innerHTML = page.html;
+    initializePlantImageForms(main);
     setCurrentNavigation(url.pathname);
     main.focus({ preventScroll: true });
   } catch (error) {
@@ -328,11 +337,10 @@ async function handleForm(event) {
         feedback(form, 'Password updated. Other sessions were signed out.', 'success');
         break;
       case 'plant': {
-        const images = values.imageUrl
-          ? [{ url: values.imageUrl, altText: values.imageAlt || values.name }]
-          : [];
-        await api('/nursery/plants', {
-          method: 'POST',
+        const images = await uploadPlantImages(form);
+        const plantId = form.dataset.plantId;
+        await api(plantId ? `/nursery/plants/${plantId}` : '/nursery/plants', {
+          method: plantId ? 'PATCH' : 'POST',
           body: {
             categoryId: values.categoryId,
             name: values.name,
@@ -345,11 +353,11 @@ async function handleForm(event) {
             lightLevel: values.lightLevel,
             soilInfo: values.soilInfo,
             careInfo: values.careInfo,
-            status: values.status,
+            ...(values.status ? { status: values.status } : {}),
             images,
           },
         });
-        toast('Plant listing saved.');
+        toast(plantId ? 'Plant listing updated.' : 'Plant listing saved.');
         return navigate('/nursery/plants', true);
       }
       case 'nursery-profile':
@@ -490,6 +498,7 @@ function toast(message, type = 'success') {
 }
 
 document.addEventListener('click', (event) => {
+  if (handlePlantImageClick(event)) return;
   const link = event.target.closest('a[data-link]');
   if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && link.target !== '_blank') {
     event.preventDefault();
@@ -518,6 +527,7 @@ document.addEventListener('submit', (event) => {
 });
 
 document.addEventListener('change', (event) => {
+  if (handlePlantImageChange(event)) return;
   const form = event.target.closest('form[data-navigation-form]');
   if (form && event.target.matches('select')) form.requestSubmit();
 });

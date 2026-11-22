@@ -19,6 +19,10 @@ async function refreshCsrf() {
   return csrfToken;
 }
 
+export async function mutationHeaders() {
+  return { 'X-CSRF-Token': csrfToken ?? (await refreshCsrf()) };
+}
+
 export async function api(path, options = {}, retried = false) {
   const method = options.method ?? 'GET';
   const headers = new Headers(options.headers);

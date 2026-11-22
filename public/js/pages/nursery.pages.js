@@ -76,20 +76,76 @@ export async function nurseryPlantsPage() {
     html: layout(
       'Plants & stock',
       '/nursery/plants',
-      `<div class="card-heading"><p>${meta.total} listing${meta.total === 1 ? '' : 's'}</p><a class="btn btn-primary" href="/nursery/plants/new" data-link>Add plant</a></div>${data.length ? `<section class="dashboard-card responsive-table"><table><thead><tr><th>Plant</th><th>Price</th><th>Stock</th><th>Status</th><th>Updated</th></tr></thead><tbody>${data.map((plant) => `<tr><td><div class="row-with-image"><img src="${safeImageUrl(plant.image_url)}" alt="" width="52" height="52"><strong>${escapeHtml(plant.name)}</strong></div></td><td>${formatMoney(plant.price, plant.currency)}</td><td>${plant.stock_quantity}${plant.stock_quantity <= plant.low_stock_threshold ? '<small class="text-warning"> Low</small>' : ''}</td><td>${statusChip(plant.status)}</td><td>${formatDate(plant.updated_at)}</td></tr>`).join('')}</tbody></table></section>` : emptyView('No plant listings', 'Create a complete listing with care guidance and a clear image.', '<a class="btn btn-primary" href="/nursery/plants/new" data-link>Add your first plant</a>')}`,
+      `<div class="card-heading"><p>${meta.total} listing${meta.total === 1 ? '' : 's'}</p><a class="btn btn-primary" href="/nursery/plants/new" data-link>Add plant</a></div>${data.length ? `<section class="dashboard-card responsive-table"><table><thead><tr><th>Plant</th><th>Price</th><th>Stock</th><th>Status</th><th>Updated</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${data.map((plant) => `<tr><td><div class="row-with-image"><img src="${safeImageUrl(plant.image_url)}" alt="" width="52" height="52"><strong>${escapeHtml(plant.name)}</strong></div></td><td>${formatMoney(plant.price, plant.currency)}</td><td>${plant.stock_quantity}${plant.stock_quantity <= plant.low_stock_threshold ? '<small class="text-warning"> Low</small>' : ''}</td><td>${statusChip(plant.status)}</td><td>${formatDate(plant.updated_at)}</td><td><a class="btn btn-sm btn-outline-dark" href="/nursery/plants/${plant.id}/edit" data-link>Edit</a></td></tr>`).join('')}</tbody></table></section>` : emptyView('No plant listings', 'Create a complete listing with care guidance and a clear image.', '<a class="btn btn-primary" href="/nursery/plants/new" data-link>Add your first plant</a>')}`,
     ),
   };
 }
 
+function option(value, label, selectedValue) {
+  return `<option value="${value}" ${value === selectedValue ? 'selected' : ''}>${label}</option>`;
+}
+
+function imageUploadSection(configuration) {
+  const configured = configuration.configured;
+  return `<section class="plant-image-upload" aria-labelledby="plant-images-heading">
+    <div class="plant-image-upload-heading">
+      <div><p class="eyebrow">Product gallery</p><h2 id="plant-images-heading">Upload Plant Images</h2><p>Choose up to 5 JPG, PNG or WebP images. Each image can be up to 5 MB. The first image is the main product thumbnail.</p></div>
+      <span data-image-count>0 / 5 selected</span>
+    </div>
+    ${configured ? '' : `<div class="configuration-notice" role="status">${escapeHtml(configuration.message)}</div>`}
+    <input class="visually-hidden" id="plant-image-picker" data-plant-image-input name="plantImages" type="file" accept="image/jpeg,image/png,image/webp" multiple ${configured ? '' : 'disabled'}>
+    <label class="btn btn-outline-dark choose-images-button ${configured ? '' : 'disabled'}" for="plant-image-picker">Choose Images</label>
+    <span class="image-format-hint">JPG, PNG or WebP · 5 MB max each</span>
+    <div class="image-upload-feedback" data-image-feedback aria-live="polite"></div>
+    <div class="plant-image-preview-grid" data-image-previews></div>
+  </section>`;
+}
+
+function plantForm({ categories, configuration, plant }) {
+  const editing = Boolean(plant);
+  const value = (key, fallback = '') => escapeHtml(plant?.[key] ?? fallback);
+  const currentStatus = plant?.status ?? 'draft';
+  const suspended = currentStatus === 'suspended';
+  return `<form class="dashboard-card surface-form wide-form" data-form="plant" data-plant-image-form data-plant-id="${plant?.id ?? ''}" data-upload-configured="${configuration.configured}" data-upload-prefix="${configuration.uploadPrefix ?? ''}" data-existing-images="${escapeHtml(JSON.stringify(plant?.images ?? []))}">
+    <div class="form-grid">
+      <label>Plant name<input name="name" required maxlength="160" value="${value('name')}"></label>
+      <label>Category<select name="categoryId" required><option value="">Choose</option>${categories.map((category) => option(String(category.id), escapeHtml(category.name), String(plant?.category_id ?? ''))).join('')}</select></label>
+      <label>Price (PKR)<input name="price" type="number" min="0" step="0.01" required value="${value('price')}"></label>
+      <label>Stock quantity<input name="stockQuantity" type="number" min="0" required value="${value('stock_quantity')}"></label>
+      <label>Low-stock alert<input name="lowStockThreshold" type="number" min="0" required value="${value('low_stock_threshold', 5)}"></label>
+      <label>Listing status<select name="status" ${suspended ? 'disabled' : ''}>${option('draft', 'Draft', currentStatus)}${option('active', 'Published', currentStatus)}${option('archived', 'Archived', currentStatus)}${suspended ? option('suspended', 'Suspended by admin', currentStatus) : ''}</select></label>
+      <label>Plant type<select name="plantType">${option('indoor', 'Indoor', plant?.plant_type ?? 'indoor')}${option('outdoor', 'Outdoor', plant?.plant_type)}${option('both', 'Both', plant?.plant_type)}</select></label>
+      <label>Light level<select name="lightLevel">${option('low', 'Low', plant?.light_level ?? 'low')}${option('medium', 'Medium', plant?.light_level)}${option('bright_indirect', 'Bright indirect', plant?.light_level)}${option('direct', 'Direct', plant?.light_level)}</select></label>
+    </div>
+    <label>Description<textarea name="description" required minlength="20" maxlength="10000" rows="5">${value('description')}</textarea></label>
+    <label>Soil guidance<textarea name="soilInfo" required minlength="5" maxlength="1000" rows="3">${value('soil_info')}</textarea></label>
+    <label>Care guidance<textarea name="careInfo" required minlength="10" maxlength="2000" rows="4">${value('care_info')}</textarea></label>
+    ${imageUploadSection(configuration)}
+    <div class="form-feedback" aria-live="polite"></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">${editing ? 'Save changes' : 'Save listing'}</button><a class="btn btn-link" href="/nursery/plants" data-link>Cancel</a></div>
+  </form>`;
+}
+
 export async function newPlantPage() {
-  const { data: categories } = await api('/plants/categories');
+  const [{ data: categories }, { data: configuration }] = await Promise.all([
+    api('/plants/categories'),
+    api('/nursery/plant-images/configuration'),
+  ]);
   return {
     title: 'Add plant',
-    html: layout(
-      'Add a plant',
-      '/nursery/plants',
-      `<form class="dashboard-card surface-form wide-form" data-form="plant"><div class="form-grid"><label>Plant name<input name="name" required maxlength="160"></label><label>Category<select name="categoryId" required><option value="">Choose</option>${categories.map((category) => `<option value="${category.id}">${escapeHtml(category.name)}</option>`).join('')}</select></label><label>Price (PKR)<input name="price" type="number" min="0" step="0.01" required></label><label>Stock quantity<input name="stockQuantity" type="number" min="0" required></label><label>Low-stock alert<input name="lowStockThreshold" type="number" min="0" value="5" required></label><label>Listing status<select name="status"><option value="draft">Draft</option><option value="active">Publish now</option></select></label><label>Plant type<select name="plantType"><option value="indoor">Indoor</option><option value="outdoor">Outdoor</option><option value="both">Both</option></select></label><label>Light level<select name="lightLevel"><option value="low">Low</option><option value="medium">Medium</option><option value="bright_indirect">Bright indirect</option><option value="direct">Direct</option></select></label></div><label>Description<textarea name="description" required minlength="20" maxlength="10000" rows="5"></textarea></label><label>Soil guidance<textarea name="soilInfo" required minlength="5" maxlength="1000" rows="3"></textarea></label><label>Care guidance<textarea name="careInfo" required minlength="10" maxlength="2000" rows="4"></textarea></label><div class="form-grid"><label>Image URL<input name="imageUrl" type="url" placeholder="https://…"></label><label>Image description<input name="imageAlt" maxlength="250" placeholder="Healthy fern in a terracotta pot"></label></div><div class="form-feedback" aria-live="polite"></div><button class="btn btn-primary" type="submit">Save listing</button></form>`,
-    ),
+    html: layout('Add a plant', '/nursery/plants', plantForm({ categories, configuration })),
+  };
+}
+
+export async function editPlantPage(plantId) {
+  const [{ data: categories }, { data: configuration }, { data: plant }] = await Promise.all([
+    api('/plants/categories'),
+    api('/nursery/plant-images/configuration'),
+    api(`/nursery/plants/${plantId}`),
+  ]);
+  return {
+    title: `Edit ${plant.name}`,
+    html: layout('Edit plant', '/nursery/plants', plantForm({ categories, configuration, plant })),
   };
 }
 
