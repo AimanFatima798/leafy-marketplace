@@ -11,6 +11,11 @@ const environmentSchema = z
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     APP_ORIGIN: z.string().url().default('http://localhost:3000'),
     DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+    DATABASE_TLS: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    DATABASE_SSL_CA_BASE64: optionalText,
     TEST_DATABASE_URL: optionalText,
     SESSION_SECRET: z.string().min(32, 'SESSION_SECRET must contain at least 32 characters'),
     COOKIE_SECRET: z.string().min(32, 'COOKIE_SECRET must contain at least 32 characters'),
@@ -35,6 +40,22 @@ const environmentSchema = z
     BLOB_READ_WRITE_TOKEN: optionalText,
   })
   .superRefine((environment, context) => {
+    if (environment.NODE_ENV === 'production' && !environment.DATABASE_TLS) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'DATABASE_TLS must be true in production',
+        path: ['DATABASE_TLS'],
+      });
+    }
+
+    if (environment.DATABASE_TLS && !environment.DATABASE_SSL_CA_BASE64) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'DATABASE_SSL_CA_BASE64 is required when DATABASE_TLS is true',
+        path: ['DATABASE_SSL_CA_BASE64'],
+      });
+    }
+
     const smtpValues = [
       environment.SMTP_HOST,
       environment.SMTP_USER,

@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
+import { buildDatabaseTlsOptions } from '../src/config/database.js';
 import { getEnvironment } from '../src/config/environment.js';
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -16,6 +17,7 @@ async function migrate() {
     multipleStatements: true,
     timezone: 'Z',
     charset: 'utf8mb4',
+    ...buildDatabaseTlsOptions(environment),
   });
 
   try {

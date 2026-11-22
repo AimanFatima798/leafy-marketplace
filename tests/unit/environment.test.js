@@ -34,4 +34,33 @@ describe('environment configuration', () => {
       'must be configured together',
     );
   });
+
+  it('requires certificate-validated database TLS in production', () => {
+    expect(() =>
+      getEnvironment({
+        ...validEnvironment,
+        NODE_ENV: 'production',
+        APP_ORIGIN: 'https://leafy.example.com',
+      }),
+    ).toThrow('DATABASE_TLS must be true in production');
+
+    expect(() =>
+      getEnvironment({
+        ...validEnvironment,
+        DATABASE_TLS: 'true',
+      }),
+    ).toThrow('DATABASE_SSL_CA_BASE64 is required');
+  });
+
+  it('accepts a pinned database CA for production', () => {
+    const environment = getEnvironment({
+      ...validEnvironment,
+      NODE_ENV: 'production',
+      APP_ORIGIN: 'https://leafy.example.com',
+      DATABASE_TLS: 'true',
+      DATABASE_SSL_CA_BASE64: Buffer.from('test-ca').toString('base64'),
+    });
+
+    expect(environment.DATABASE_TLS).toBe(true);
+  });
 });

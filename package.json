@@ -20,6 +20,7 @@
     "start": "node src/server.js",
     "env:generate-secrets": "node scripts/generate-local-secrets.js",
     "db:migrate": "node scripts/migrate.js",
+    "db:provision-user": "node scripts/provision-database-user.js",
     "db:seed": "node scripts/seed.js",
     "db:verify-images": "node scripts/verify-plant-image-lifecycle.js",
     "admin:provision": "node scripts/provision-admin.js",

@@ -162,8 +162,10 @@ For real-database verification, point `TEST_DATABASE_URL` at the isolated `leafy
 1. Push the repository to a private Git host.
 2. Import it into Vercel. Vercel detects the default Express export in `src/index.js`; no custom output directory is needed.
 3. Provision hosted MySQL 8-compatible storage and external object storage in the same or a nearby region.
-4. Connect a public Vercel Blob store, then configure `DATABASE_URL`, `SESSION_SECRET`, `COOKIE_SECRET`, `BLOB_READ_WRITE_TOKEN`, `APP_ORIGIN`, `TRUST_PROXY=true` and any SMTP values as Vercel environment variables.
+4. Connect a public Vercel Blob store, then configure `DATABASE_URL`, `DATABASE_TLS=true`, `DATABASE_SSL_CA_BASE64`, `SESSION_SECRET`, `COOKIE_SECRET`, `BLOB_READ_WRITE_TOKEN`, `APP_ORIGIN`, `TRUST_PROXY=true` and any SMTP values as Vercel environment variables. Use a restricted application database user and base64-encode the provider's trusted CA PEM; production startup fails closed when verified database TLS is missing.
 5. Apply migrations through a controlled CI/administrative job, provision the first admin, deploy, and run role/checkout smoke tests against the hosted environment.
+
+For production provisioning, run migrations with the administrative connection and then run `npm run db:provision-user` with `DATABASE_ADMIN_URL`, a generated `DATABASE_APP_PASSWORD`, and `DATABASE_SSL_CA_BASE64`. Only the resulting restricted `leafy_app` URL belongs in the Vercel `DATABASE_URL`; never store the administrative URL in Vercel.
 
 Do not deploy a local MySQL Workbench connection: Workbench is a GUI, not a hosted database.
 
