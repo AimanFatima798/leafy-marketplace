@@ -24,6 +24,28 @@
     sans-serif;
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
+main,
+.shop-results,
+.product-copy,
+.dashboard-main,
+.dashboard-card,
+.surface-form,
+.order-summary,
+.cart-item-copy {
+  min-width: 0;
+}
+
 .plant-image-upload {
   margin-top: 0.5rem;
   padding: clamp(1rem, 2.5vw, 1.5rem);
@@ -189,6 +211,10 @@ body {
   background: var(--leafy-cream);
 }
 
+body.dashboard-menu-visible {
+  overflow: hidden;
+}
+
 a {
   color: var(--leafy-green-dark);
 }
@@ -229,6 +255,11 @@ a:hover {
 
 .navbar {
   min-height: 4.75rem;
+}
+
+.navbar-collapse,
+.navbar-collapse > * {
+  min-width: 0;
 }
 
 .brand {
@@ -536,6 +567,10 @@ main:focus {
 }
 
 .plant-card {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  flex-direction: column;
   overflow: hidden;
   background: var(--leafy-white);
   border: 1px solid var(--leafy-border);
@@ -582,6 +617,9 @@ main:focus {
 }
 
 .plant-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   padding: 1.25rem;
 }
 
@@ -609,6 +647,10 @@ main:focus {
   align-items: center;
   justify-content: space-between;
   gap: 0.65rem;
+}
+
+.plant-card-footer {
+  margin-top: auto;
 }
 
 .icon-button {
@@ -727,6 +769,7 @@ label {
 input,
 select,
 textarea {
+  max-width: 100%;
   width: 100%;
   min-height: 2.8rem;
   margin-top: 0.35rem;
@@ -735,6 +778,16 @@ textarea {
   background: var(--leafy-white);
   border: 1px solid #aeb8b1;
   border-radius: 0.55rem;
+}
+
+.form-grid > *,
+.price-fields > *,
+.dashboard-grid > *,
+.checkout-layout > *,
+.profile-summary > *,
+.garden-grid > *,
+.application-grid > * {
+  min-width: 0;
 }
 
 select {
@@ -854,6 +907,21 @@ fieldset small {
   object-fit: cover;
   background: var(--leafy-beige);
   border-radius: var(--leafy-radius);
+}
+
+.thumbnail-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.thumbnail-row img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 1px solid var(--leafy-border);
+  border-radius: 0.7rem;
 }
 
 .product-copy h1 {
@@ -1056,6 +1124,10 @@ body.dashboard-view .site-footer {
   display: none;
 }
 
+body.dashboard-view {
+  overflow-x: hidden;
+}
+
 .dashboard-shell {
   display: grid;
   grid-template-columns: 16rem minmax(0, 1fr);
@@ -1069,9 +1141,27 @@ body.dashboard-view .site-footer {
   display: flex;
   height: 100vh;
   flex-direction: column;
+  overflow-y: auto;
   padding: 2rem 1.25rem;
   color: #dce7df;
   background: var(--leafy-green-dark);
+}
+
+.dashboard-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dashboard-sidebar-close,
+.dashboard-menu-toggle {
+  display: none;
+}
+
+.dashboard-sidebar-backdrop,
+.dashboard-mobile-bar {
+  display: none;
 }
 
 .dashboard-brand {
@@ -1447,7 +1537,11 @@ body.dashboard-view .site-footer {
 }
 
 .responsive-table {
+  width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 table {
@@ -1460,6 +1554,7 @@ th,
 td {
   padding: 0.85rem;
   text-align: left;
+  white-space: nowrap;
   border-bottom: 1px solid var(--leafy-border);
 }
 
@@ -1475,6 +1570,18 @@ td small {
   color: var(--leafy-muted);
 }
 
+td,
+dd,
+.data-row,
+.order-item,
+.reminder-row,
+.reminder-manage,
+.fulfilment-item,
+.configuration-notice,
+.form-feedback {
+  overflow-wrap: anywhere;
+}
+
 .wide-form {
   max-width: 62rem;
 }
@@ -1483,6 +1590,24 @@ td small {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.modal-dialog {
+  max-width: min(var(--bs-modal-width, 500px), calc(100vw - 2rem));
+}
+
+.modal-content {
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
+}
+
+.modal-body {
+  overflow-y: auto;
+}
+
+.dropdown-menu {
+  max-width: calc(100vw - 2rem);
+  overflow-wrap: anywhere;
 }
 
 .inline-form select {
@@ -1533,13 +1658,38 @@ td small {
   background: var(--leafy-danger);
 }
 
+@media (max-width: 991.98px) {
+  .navbar-collapse {
+    max-height: calc(100dvh - 4.75rem);
+    overflow-y: auto;
+    padding: 1rem 0;
+  }
+
+  .navbar-collapse #account-actions {
+    align-items: stretch !important;
+    flex-direction: column;
+  }
+
+  .navbar-collapse #account-actions .btn {
+    width: 100%;
+  }
+
+  .shop-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-page {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  }
+
+  .auth-panel {
+    padding: 2rem;
+  }
+}
+
 @media (max-width: 767.98px) {
   .hero-section {
     min-height: auto;
-  }
-
-  .navbar-collapse {
-    padding: 1rem 0;
   }
 
   .footer-grid {
@@ -1642,35 +1792,122 @@ td small {
 
   .dashboard-shell {
     display: block;
+    min-height: 100dvh;
   }
 
   .dashboard-sidebar {
-    position: static;
-    height: auto;
-    padding: 1rem;
+    position: fixed;
+    z-index: 1055;
+    top: 0;
+    left: 0;
+    width: min(19rem, 86vw);
+    height: 100dvh;
+    padding: 1.25rem;
+    box-shadow: 18px 0 45px rgb(0 0 0 / 18%);
+    transform: translateX(-105%);
+    transition: transform 180ms ease;
   }
 
-  .dashboard-brand,
-  .sidebar-eyebrow,
-  .sidebar-shop {
-    display: none;
+  .dashboard-menu-open .dashboard-sidebar {
+    transform: translateX(0);
   }
 
   .dashboard-sidebar nav {
-    display: flex;
-    overflow-x: auto;
-    gap: 0.25rem;
+    display: block;
   }
 
-  .dashboard-sidebar nav a {
-    flex: 0 0 auto;
-    white-space: nowrap;
-  }
-
+  .dashboard-sidebar nav a,
   .sidebar-action {
+    width: 100%;
+    white-space: normal;
+  }
+
+  .dashboard-brand {
+    margin: 0;
+  }
+
+  .dashboard-sidebar-close {
+    display: inline-grid;
+    width: 2.75rem;
+    height: 2.75rem;
     flex: 0 0 auto;
-    width: auto;
-    white-space: nowrap;
+    place-items: center;
+    color: var(--leafy-white);
+    background: rgb(255 255 255 / 10%);
+    border: 1px solid rgb(255 255 255 / 18%);
+    border-radius: 0.65rem;
+    font-size: 1.75rem;
+    line-height: 1;
+  }
+
+  .dashboard-sidebar-backdrop {
+    position: fixed;
+    z-index: 1050;
+    inset: 0;
+    display: block;
+    visibility: hidden;
+    background: rgb(22 35 27 / 52%);
+    opacity: 0;
+    transition:
+      opacity 180ms ease,
+      visibility 180ms ease;
+  }
+
+  .dashboard-menu-open .dashboard-sidebar-backdrop {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  .dashboard-mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.75rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--leafy-border);
+  }
+
+  .dashboard-menu-toggle {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.55rem 0.8rem;
+    color: var(--leafy-green-dark);
+    background: var(--leafy-white);
+    border: 1px solid var(--leafy-border);
+    border-radius: 0.65rem;
+    font-weight: 700;
+  }
+
+  .dashboard-menu-icon,
+  .dashboard-menu-icon::before,
+  .dashboard-menu-icon::after {
+    display: block;
+    width: 1.15rem;
+    height: 2px;
+    background: currentcolor;
+    border-radius: 2px;
+  }
+
+  .dashboard-menu-icon {
+    position: relative;
+  }
+
+  .dashboard-menu-icon::before,
+  .dashboard-menu-icon::after {
+    position: absolute;
+    left: 0;
+    content: '';
+  }
+
+  .dashboard-menu-icon::before {
+    top: -0.35rem;
+  }
+
+  .dashboard-menu-icon::after {
+    top: 0.35rem;
   }
 
   .dashboard-main {
@@ -1691,6 +1928,156 @@ td small {
 
   .garden-card {
     grid-template-columns: 6rem 1fr;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .section {
+    padding-top: 3.25rem;
+    padding-bottom: 3.25rem;
+  }
+
+  .shop-header,
+  .page-hero {
+    padding-top: 3rem;
+    padding-bottom: 2.25rem;
+  }
+
+  .page-hero {
+    min-height: auto;
+  }
+
+  .page-hero > p:last-child {
+    font-size: 1.05rem;
+  }
+
+  .hero-grid {
+    gap: 2rem;
+    padding-block: 2.5rem;
+  }
+
+  .hero-copy h1 {
+    margin-bottom: 1.25rem;
+    font-size: clamp(2.75rem, 14vw, 4rem);
+  }
+
+  .hero-copy > p:not(.eyebrow) {
+    margin-bottom: 1.5rem;
+    font-size: 1rem;
+  }
+
+  .hero-trust {
+    gap: 0.6rem 1rem;
+  }
+
+  .surface-form,
+  .dashboard-card,
+  .order-summary,
+  .filter-panel {
+    padding: 1rem;
+    border-radius: 1rem;
+  }
+
+  .state-panel,
+  .empty-state {
+    min-height: 12rem;
+    padding: 1.5rem 1rem;
+  }
+
+  .dashboard-main {
+    padding: 1rem;
+  }
+
+  .dashboard-heading {
+    margin-bottom: 1.5rem;
+  }
+
+  .metric-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .metric-grid article {
+    min-height: 7.5rem;
+  }
+
+  .card-actions,
+  .plant-card-footer,
+  .button-row,
+  .form-actions,
+  .plant-image-actions,
+  .inline-form {
+    flex-wrap: wrap;
+  }
+
+  .form-row-between,
+  .data-row,
+  .order-item,
+  .reminder-row,
+  .reminder-manage,
+  .fulfilment-item {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .data-row > div:last-child,
+  .order-item > div:last-child,
+  .reminder-manage > div:last-child,
+  .fulfilment-item > div:last-child {
+    align-items: flex-start;
+  }
+
+  .results-toolbar select,
+  .inline-form select,
+  .inline-form .btn {
+    width: 100%;
+  }
+
+  .cart-item {
+    grid-template-columns: 4.75rem minmax(0, 1fr);
+  }
+
+  .garden-card {
+    grid-template-columns: 4.75rem minmax(0, 1fr);
+  }
+
+  .order-summary > div {
+    align-items: flex-start;
+  }
+
+  .order-summary > div > :first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .order-filter-nav {
+    flex-wrap: nowrap;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .order-filter-nav a {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .modal-dialog {
+    max-width: calc(100vw - 1rem);
+    margin: 0.5rem;
+  }
+
+  .modal-content {
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .toast-region {
+    right: 0.5rem;
+    bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  .app-toast {
+    width: calc(100vw - 1rem);
   }
 }
 
@@ -1720,6 +2107,23 @@ td small {
 
   .dashboard-shell {
     grid-template-columns: 13rem minmax(0, 1fr);
+  }
+
+  .dashboard-main {
+    padding: 1.5rem;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .dashboard-grid,
+  .checkout-layout,
+  .profile-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .garden-grid,
+  .application-grid {
+    grid-template-columns: 1fr;
   }
 }
 

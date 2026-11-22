@@ -50,6 +50,25 @@ document.querySelector('#current-year').textContent = new Date().getFullYear();
 
 const state = { user: null };
 
+function setDashboardMenu(open, { restoreFocus = false } = {}) {
+  const shell = document.querySelector('.dashboard-shell');
+  if (!shell) return;
+
+  const isMobile = window.matchMedia('(max-width: 767.98px)').matches;
+  const shouldOpen = Boolean(open && isMobile);
+  const toggle = shell.querySelector('.dashboard-menu-toggle');
+  const sidebar = shell.querySelector('.dashboard-sidebar');
+  shell.classList.toggle('dashboard-menu-open', shouldOpen);
+  document.body.classList.toggle('dashboard-menu-visible', shouldOpen);
+  toggle?.setAttribute('aria-expanded', String(shouldOpen));
+
+  if (isMobile) sidebar?.setAttribute('aria-hidden', String(!shouldOpen));
+  else sidebar?.removeAttribute('aria-hidden');
+
+  if (shouldOpen) shell.querySelector('.dashboard-sidebar-close')?.focus();
+  else if (restoreFocus) toggle?.focus();
+}
+
 const routes = [
   [/^\/$/, () => homePage()],
   [/^\/shop$/, (url) => shopPage(url)],
@@ -144,6 +163,7 @@ async function render() {
     document.title = `${page.title} · Leafy`;
     main.innerHTML = page.html;
     initializePlantImageForms(main);
+    setDashboardMenu(false);
     setCurrentNavigation(url.pathname);
     main.focus({ preventScroll: true });
   } catch (error) {
@@ -169,9 +189,22 @@ function setCurrentNavigation(pathname) {
   });
 }
 
+function closeSiteNavigation() {
+  const navigation = document.querySelector('#main-navigation');
+  const toggle = document.querySelector('.navbar-toggler');
+  if (!navigation?.classList.contains('show')) return;
+
+  const collapse = globalThis.bootstrap?.Collapse.getInstance(navigation);
+  if (collapse) collapse.hide();
+  else navigation.classList.remove('show');
+  toggle?.classList.add('collapsed');
+  toggle?.setAttribute('aria-expanded', 'false');
+}
+
 export function navigate(href, replace = false) {
   const url = new URL(href, window.location.origin);
   if (url.origin !== window.location.origin) return;
+  closeSiteNavigation();
   window.history[replace ? 'replaceState' : 'pushState']({}, '', `${url.pathname}${url.search}`);
   render();
 }
@@ -413,6 +446,17 @@ async function handleAction(event) {
   if (!button) return;
   const action = button.dataset.action;
   try {
+    if (action === 'toggle-dashboard-menu') {
+      const isOpen = document
+        .querySelector('.dashboard-shell')
+        ?.classList.contains('dashboard-menu-open');
+      setDashboardMenu(!isOpen, { restoreFocus: isOpen });
+      return;
+    }
+    if (action === 'close-dashboard-menu') {
+      setDashboardMenu(false, { restoreFocus: true });
+      return;
+    }
     if (action === 'logout') {
       await api('/auth/logout', { method: 'POST' });
       state.user = null;
@@ -533,6 +577,10 @@ document.addEventListener('change', (event) => {
 });
 
 window.addEventListener('popstate', render);
+window.addEventListener('resize', () => setDashboardMenu(false));
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') setDashboardMenu(false, { restoreFocus: true });
+});
 
 loadIdentity()
   .then(render)

@@ -14,6 +14,7 @@
   },
   "scripts": {
     "build": "node scripts/build-browser.js",
+    "audit:responsive": "node scripts/responsive-audit.js",
     "predev": "npm run build",
     "dev": "node --watch src/server.js",
     "prestart": "npm run build",

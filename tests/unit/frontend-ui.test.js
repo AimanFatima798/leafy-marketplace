@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { escapeHtml, plantCard, safeImageUrl } from '../../public/js/ui.js';
+import { dashboardLayout, escapeHtml, plantCard, safeImageUrl } from '../../public/js/ui.js';
 
 describe('frontend output encoding', () => {
   it('escapes HTML metacharacters from database content', () => {
@@ -53,6 +53,39 @@ describe('frontend output encoding', () => {
     expect(styles).toMatch(/\.hero-copy h1\s*{[^}]*font-family:\s*var\(--leafy-display-font\)/s);
     expect(styles).toMatch(/\.hero-image\s*{[^}]*width:\s*min\(100%, 32\.5rem\)/s);
     expect(styles).not.toMatch(/\.hero-image\s*{[^}]*min-width:\s*50vw/s);
+  });
+
+  it('renders one reusable accessible mobile menu for every dashboard', () => {
+    const markup = dashboardLayout({
+      title: 'Overview',
+      eyebrow: 'Customer dashboard',
+      navigation: [['/customer', 'Overview']],
+      active: '/customer',
+      content: '<p>Dashboard content</p>',
+    });
+
+    expect(markup).toContain('data-action="toggle-dashboard-menu"');
+    expect(markup).toContain('aria-controls="dashboard-sidebar"');
+    expect(markup).toContain('aria-expanded="false"');
+    expect(markup).toContain('data-action="close-dashboard-menu"');
+    expect(markup).toContain('aria-label="Customer dashboard navigation"');
+  });
+
+  it('contains responsive guards for small screens, tables and media', async () => {
+    const [styles, app] = await Promise.all([
+      fs.readFile(new URL('../../public/css/styles.css', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
+    ]);
+
+    expect(styles).toMatch(
+      /@media \(max-width: 575\.98px\)[\s\S]*?\.metric-grid\s*{\s*grid-template-columns:\s*1fr;/,
+    );
+    expect(styles).toMatch(/\.responsive-table\s*{[^}]*max-width:\s*100%[^}]*overflow-x:\s*auto/s);
+    expect(styles).toMatch(/\.dashboard-sidebar\s*{[\s\S]*?transform:\s*translateX\(-105%\)/);
+    expect(styles).toMatch(/\.thumbnail-row img\s*{[^}]*object-fit:\s*cover/s);
+    expect(styles).toMatch(/\.modal-content\s*{[^}]*max-height:\s*calc\(100dvh - 2rem\)/s);
+    expect(app).toContain('function closeSiteNavigation()');
+    expect(app).toContain('setDashboardMenu(false, { restoreFocus: true })');
   });
 
   it('uses the reusable five-image upload UI for nursery add and edit forms', async () => {

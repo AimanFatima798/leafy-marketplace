@@ -93,11 +93,17 @@ Nursery images upload directly from the browser to Vercel Blob with a short-live
 | `npm.cmd run admin:provision`      | Create the initial non-public admin account     |
 | `npm.cmd run db:seed`              | Seed repeatable demo data using local passwords |
 | `npm.cmd run db:verify-images`     | Verify image persistence in the test database   |
+| `npm.cmd run audit:responsive`     | Run the real-browser responsive layout audit    |
 | `npm.cmd test`                     | Run all tests                                   |
 | `npm.cmd run test:coverage`        | Run tests with coverage                         |
 | `npm.cmd run lint`                 | Run ESLint                                      |
 | `npm.cmd run format:check`         | Verify formatting                               |
 | `npm.cmd run check`                | Run lint, tests and formatting                  |
+
+The responsive audit requires a Chromium-based browser. Set `BROWSER_PATH` if it is not installed
+in a standard Windows, macOS or Linux location. Public pages are always checked; dashboard pages
+use the local seed/admin environment variables when available. The ignored
+`test-results/responsive` report never includes credentials.
 
 ## Organization
 
