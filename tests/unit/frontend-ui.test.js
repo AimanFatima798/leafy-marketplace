@@ -42,6 +42,19 @@ describe('frontend output encoding', () => {
     expect(source).not.toMatch(/Cardholder Name|Card Number|Expiry Date|CVV/i);
   });
 
+  it('keeps the homepage hero spacious and balanced across breakpoints', async () => {
+    const styles = await fs.readFile(
+      new URL('../../public/css/styles.css', import.meta.url),
+      'utf8',
+    );
+
+    expect(styles).toMatch(/\.hero-grid\s*{[^}]*column-gap:\s*clamp\(/s);
+    expect(styles).toMatch(/\.hero-grid\s*{[^}]*padding-block:\s*clamp\(/s);
+    expect(styles).toMatch(/\.hero-copy h1\s*{[^}]*font-family:\s*var\(--leafy-display-font\)/s);
+    expect(styles).toMatch(/\.hero-image\s*{[^}]*width:\s*min\(100%, 32\.5rem\)/s);
+    expect(styles).not.toMatch(/\.hero-image\s*{[^}]*min-width:\s*50vw/s);
+  });
+
   it('does not add sensitive card columns to the payment schema', async () => {
     const migration = await fs.readFile(
       new URL('../../database/migrations/002_real_card_payments.sql', import.meta.url),
