@@ -17,6 +17,18 @@ export function errorHandler(error, request, response, _next) {
     return _next(error);
   }
 
+  if (error instanceof SyntaxError && error?.type === 'entity.parse.failed') {
+    return sendError(
+      response,
+      {
+        code: 'INVALID_JSON',
+        message: 'The request body contains invalid JSON.',
+        requestId: request.id,
+      },
+      400,
+    );
+  }
+
   if (error instanceof ZodError) {
     return sendError(
       response,

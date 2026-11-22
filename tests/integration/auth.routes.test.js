@@ -55,6 +55,16 @@ describe('authentication routes', () => {
     agent = request.agent(context.app);
   });
 
+  it('returns a clear client error for malformed JSON', async () => {
+    const response = await agent
+      .post('/api/v1/auth/login')
+      .set('Content-Type', 'application/json')
+      .send('{"email":');
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('INVALID_JSON');
+  });
+
   it('rejects state changes without a CSRF token', async () => {
     const response = await agent
       .post('/api/v1/auth/login')
