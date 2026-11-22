@@ -94,18 +94,29 @@ export async function newPlantPage() {
 }
 
 export async function nurseryOrdersPage(url) {
-  const status = url.searchParams.get('status') || '';
-  const { data, meta } = await api(
-    `/nursery/order-items?pageSize=30${status ? `&status=${status}` : ''}`,
-  );
+  const requestedView = url.searchParams.get('view') || 'active';
+  const view = ['all', 'active', 'delivered', 'cancelled'].includes(requestedView)
+    ? requestedView
+    : 'active';
+  const { data, meta } = await api(`/nursery/order-items?pageSize=30&view=${view}`);
   return {
     title: 'Order fulfilment',
     html: layout(
       'Order fulfilment',
       '/nursery/orders',
-      `<div class="results-toolbar"><p>${meta.total} order item${meta.total === 1 ? '' : 's'}</p><form action="/nursery/orders" data-navigation-form><label>Status<select name="status"><option value="">All statuses</option>${['pending', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled'].map((value) => `<option value="${value}" ${value === status ? 'selected' : ''}>${value}</option>`).join('')}</select></label></form></div>${data.length ? `<section class="dashboard-card">${data.map((item) => `<article class="fulfilment-item"><div><p class="eyebrow">${escapeHtml(item.order_number)}</p><h2>${escapeHtml(item.product_name_snapshot)} × ${item.quantity}</h2><p>${escapeHtml(item.delivery_name)} · ${escapeHtml(item.address_snapshot.city)}</p><small>${formatDate(item.created_at, { time: true })}</small></div><div>${statusChip(item.status)}${nextStatusControl(item)}</div></article>`).join('')}</section>` : emptyView('No matching order items', 'New items from customer orders will appear here.')}`,
+      `${fulfilmentFilterNavigation(view)}<div class="results-toolbar"><p>${meta.total} ${view === 'all' ? '' : `${view} `}order item${meta.total === 1 ? '' : 's'}</p></div>${data.length ? `<section class="dashboard-card">${data.map((item) => `<article class="fulfilment-item"><div><p class="eyebrow">${escapeHtml(item.order_number)}</p><h2>${escapeHtml(item.product_name_snapshot)} × ${item.quantity}</h2><p>${escapeHtml(item.delivery_name)} · ${escapeHtml(item.address_snapshot.city)}</p><small>${formatDate(item.created_at, { time: true })}</small></div><div>${statusChip(item.status === 'packed' ? 'processing' : item.status)}${nextStatusControl(item)}</div></article>`).join('')}</section>` : emptyView(`No ${view === 'all' ? '' : `${view} `}order items`, 'Order items will move here automatically when their fulfilment status changes.')}`,
     ),
   };
+}
+
+function fulfilmentFilterNavigation(activeView) {
+  const filters = [
+    ['all', 'All Items'],
+    ['active', 'Active'],
+    ['delivered', 'Delivered'],
+    ['cancelled', 'Cancelled'],
+  ];
+  return `<nav class="order-filter-nav" aria-label="Fulfilment filters">${filters.map(([view, label]) => `<a href="/nursery/orders?view=${view}" data-link ${view === activeView ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
 }
 
 function nextStatusControl(item) {

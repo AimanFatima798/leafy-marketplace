@@ -29,6 +29,7 @@ import {
 import {
   adminCategoriesPage,
   adminNurseriesPage,
+  adminOrderDetailPage,
   adminOrdersPage,
   adminOverviewPage,
   adminPlantsPage,
@@ -72,6 +73,8 @@ const routes = [
   [/^\/admin\/categories$/, () => adminCategoriesPage()],
   [/^\/admin\/plants$/, (url) => adminPlantsPage(url)],
   [/^\/admin\/orders$/, (url) => adminOrdersPage(url)],
+  [/^\/admin\/orders\/(all|delivered|cancelled)$/, (url) => adminOrdersPage(url)],
+  [/^\/admin\/orders\/([1-9][0-9]*)$/, (_url, match) => adminOrderDetailPage(match[1])],
   [/^\/admin\/users$/, (url) => adminUsersPage(url)],
   [/^\/admin\/reports$/, () => adminReportsPage()],
 ];

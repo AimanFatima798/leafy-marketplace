@@ -642,6 +642,31 @@ fieldset small {
   min-width: 11rem;
 }
 
+.order-filter-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-bottom: 1.5rem;
+}
+
+.order-filter-nav a {
+  padding: 0.55rem 0.9rem;
+  color: var(--leafy-green-dark);
+  text-decoration: none;
+  background: rgb(255 255 255 / 55%);
+  border: 1px solid var(--leafy-border);
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.order-filter-nav a:hover,
+.order-filter-nav a[aria-current='page'] {
+  color: var(--leafy-white);
+  background: var(--leafy-green-dark);
+  border-color: var(--leafy-green-dark);
+}
+
 .pagination-nav {
   display: flex;
   justify-content: center;
@@ -1075,7 +1100,8 @@ body.dashboard-view .site-footer {
 }
 
 .status-pending,
-.status-packed {
+.status-packed,
+.status-processing {
   color: #6e4a13;
   background: #f8e9c6;
   border-color: #efd89f;
@@ -1311,6 +1337,10 @@ td small {
   margin: 0;
   padding-top: 0.35rem;
   padding-bottom: 0.35rem;
+}
+
+.order-history {
+  margin-top: 1.5rem;
 }
 
 .approval-card {

@@ -55,6 +55,21 @@ describe('frontend output encoding', () => {
     expect(styles).not.toMatch(/\.hero-image\s*{[^}]*min-width:\s*50vw/s);
   });
 
+  it('exposes database-backed admin order sections and detail navigation', async () => {
+    const [adminPages, app] = await Promise.all([
+      fs.readFile(new URL('../../public/js/pages/admin.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
+    ]);
+
+    expect(adminPages).toContain("['/admin/orders', 'Orders']");
+    expect(adminPages).toContain("['/admin/orders/delivered', 'Delivered Orders']");
+    expect(adminPages).toContain("['/admin/orders/cancelled', 'Cancelled Orders']");
+    expect(adminPages).toContain('All Orders');
+    expect(adminPages).toContain('Active Orders');
+    expect(adminPages).toContain('View details');
+    expect(app).toContain('adminOrderDetailPage(match[1])');
+  });
+
   it('does not add sensitive card columns to the payment schema', async () => {
     const migration = await fs.readFile(
       new URL('../../database/migrations/002_real_card_payments.sql', import.meta.url),

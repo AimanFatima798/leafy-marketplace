@@ -127,6 +127,16 @@ Checkout supports Cash on Delivery only. New orders are saved with `payment_meth
 
 Older online-payment rows and the `payment_transactions` table remain in the database only as historical audit records. They are not offered for new checkout and must not be deleted or rewritten during deployment.
 
+## Order lifecycle
+
+Order fulfilment is stored at item level so a multi-nursery order can progress independently without duplicating order data. Overall order status is derived from those item rows:
+
+- Active orders contain at least one `pending`, `confirmed`, `packed` (shown as Processing), or `shipped` item.
+- Delivered orders contain only delivered or cancelled items and at least one delivered item.
+- Cancelled orders contain only cancelled items.
+
+Customer cancellation locks the order and all items in one MySQL transaction, allows cancellation only while every item is pending, restores inventory once, records status history, and retains the order permanently. Nursery transitions use the same locked item rows and cannot move a cancelled or delivered item again. Admin order views query these real records as All, Active, Delivered, and Cancelled groups; successful-sales totals include delivered items only.
+
 ## Email and images
 
 Password reset delivery is enabled only when all SMTP variables are configured. If SMTP is unavailable, Leafy returns a clear service-unavailable response and never exposes reset tokens in responses or logs.

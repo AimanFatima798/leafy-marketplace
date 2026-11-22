@@ -14,6 +14,8 @@ const navigation = [
   ['/admin/categories', 'Categories'],
   ['/admin/plants', 'Plant moderation'],
   ['/admin/orders', 'Orders'],
+  ['/admin/orders/delivered', 'Delivered Orders'],
+  ['/admin/orders/cancelled', 'Cancelled Orders'],
   ['/admin/users', 'Users'],
   ['/admin/reports', 'Reports'],
 ];
@@ -93,16 +95,54 @@ export async function adminPlantsPage(url) {
 }
 
 export async function adminOrdersPage(url) {
-  const paymentStatus = url.searchParams.get('paymentStatus') || '';
-  const { data, meta } = await api(
-    `/admin/orders?pageSize=50${paymentStatus ? `&paymentStatus=${paymentStatus}` : ''}`,
-  );
+  const requestedView = url.pathname.split('/').at(-1);
+  const view = ['all', 'delivered', 'cancelled'].includes(requestedView) ? requestedView : 'active';
+  const { data, meta } = await api(`/admin/orders?pageSize=50&statusGroup=${view}`);
+  const viewDetails = {
+    all: { title: 'All orders', active: '/admin/orders' },
+    active: { title: 'Active orders', active: '/admin/orders' },
+    delivered: { title: 'Delivered orders', active: '/admin/orders/delivered' },
+    cancelled: { title: 'Cancelled orders', active: '/admin/orders/cancelled' },
+  }[view];
   return {
-    title: 'Order monitoring',
+    title: viewDetails.title,
     html: layout(
-      'Order monitoring',
-      '/admin/orders',
-      `<div class="results-toolbar"><p>${meta.total} order${meta.total === 1 ? '' : 's'}</p><form action="/admin/orders" data-navigation-form><label>Payment status<select name="paymentStatus"><option value="">All payment states</option>${['pending', 'paid', 'failed', 'cancelled'].map((value) => `<option value="${value}" ${value === paymentStatus ? 'selected' : ''}>${value.replace('_', ' ')}</option>`).join('')}</select></label></form></div><section class="dashboard-card responsive-table"><table><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Fulfilment</th><th>Payment</th><th>Total</th><th>Placed</th></tr></thead><tbody>${data.map((order) => `<tr><td><strong>${escapeHtml(order.order_number)}</strong></td><td>${escapeHtml(order.customer_name)}<small>${escapeHtml(order.customer_email)}</small></td><td>${order.item_count}</td><td>${statusChip(order.status)}</td><td>${statusChip(order.payment_status)}<small>${escapeHtml(order.payment_method === 'cod' ? 'COD' : 'ONLINE (historical)')}</small></td><td>${formatMoney(order.total_amount, order.currency)}</td><td>${formatDate(order.created_at)}</td></tr>`).join('')}</tbody></table></section>`,
+      viewDetails.title,
+      viewDetails.active,
+      `${orderFilterNavigation(view)}<div class="results-toolbar"><p>${meta.total} ${view === 'all' ? '' : `${view} `}order${meta.total === 1 ? '' : 's'}</p></div>${data.length ? `<section class="dashboard-card responsive-table"><table><thead><tr><th>Order ID</th><th>Customer</th><th>Nursery</th><th>Amount</th><th>Date</th><th>Status</th><th>Details</th></tr></thead><tbody>${data.map((order) => `<tr><td><strong>${escapeHtml(order.order_number)}</strong><small>Database ID: ${escapeHtml(order.id)}</small></td><td>${escapeHtml(order.customer_name)}<small>${escapeHtml(order.customer_email)}</small></td><td>${escapeHtml(order.nursery_names)}</td><td>${formatMoney(order.total_amount, order.currency)}</td><td>${formatDate(order.created_at)}</td><td>${orderStatusChip(order.status)}</td><td><a class="btn btn-sm btn-outline-dark" href="/admin/orders/${order.id}" data-link>View details</a></td></tr>`).join('')}</tbody></table></section>` : emptyView(`No ${view === 'all' ? '' : `${view} `}orders`, 'Orders will appear here automatically when their fulfilment status matches this section.')}`,
+    ),
+  };
+}
+
+function orderFilterNavigation(activeView) {
+  const filters = [
+    ['all', '/admin/orders/all', 'All Orders'],
+    ['active', '/admin/orders', 'Active Orders'],
+    ['delivered', '/admin/orders/delivered', 'Delivered'],
+    ['cancelled', '/admin/orders/cancelled', 'Cancelled'],
+  ];
+  return `<nav class="order-filter-nav" aria-label="Order filters">${filters.map(([view, href, label]) => `<a href="${href}" data-link ${view === activeView ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
+}
+
+function orderStatusChip(status) {
+  return statusChip(status === 'packed' ? 'processing' : status);
+}
+
+export async function adminOrderDetailPage(id) {
+  const { data: order } = await api(`/admin/orders/${id}`);
+  const activeSection =
+    order.status === 'cancelled'
+      ? '/admin/orders/cancelled'
+      : order.status === 'delivered'
+        ? '/admin/orders/delivered'
+        : '/admin/orders';
+  const address = order.address_snapshot ?? {};
+  return {
+    title: `Order ${order.order_number}`,
+    html: layout(
+      `Order ${order.order_number}`,
+      activeSection,
+      `<div class="detail-heading"><div>${orderStatusChip(order.status)}<p>Placed ${formatDate(order.created_at, { time: true })}</p></div><a class="btn btn-outline-dark" href="${activeSection}" data-link>Back to orders</a></div><div class="dashboard-grid"><section class="dashboard-card"><h2>Order items</h2>${order.items.map((item) => `<article class="order-item"><div><strong>${escapeHtml(item.product_name_snapshot)}</strong><small>${escapeHtml(item.nursery_name)} · Qty ${item.quantity} · Item ID ${escapeHtml(item.id)}</small></div><div>${orderStatusChip(item.status)}<strong>${formatMoney(Number(item.unit_price_snapshot) * item.quantity, order.currency)}</strong></div></article>`).join('')}</section><aside class="dashboard-card"><h2>Customer & delivery</h2><p><strong>${escapeHtml(order.customer_name)}</strong><br>${escapeHtml(order.customer_email)}<br>${escapeHtml(order.phone)}</p><p>${escapeHtml(order.delivery_name)}<br>${escapeHtml(address.line1)}${address.line2 ? `<br>${escapeHtml(address.line2)}` : ''}<br>${escapeHtml(address.city)}, ${escapeHtml(address.region)} ${escapeHtml(address.postalCode)}</p><h2>Payment</h2><p>${escapeHtml(order.payment_method === 'cod' ? 'Cash on Delivery' : 'Previous online payment')} · ${statusChip(order.payment_status)}</p><dl><div><dt>Subtotal</dt><dd>${formatMoney(order.subtotal_amount, order.currency)}</dd></div><div><dt>Delivery</dt><dd>${formatMoney(order.delivery_amount, order.currency)}</dd></div><div><dt>Total</dt><dd><strong>${formatMoney(order.total_amount, order.currency)}</strong></dd></div></dl></aside></div><section class="dashboard-card order-history"><h2>Status history</h2>${order.history.length ? `<div class="data-list">${order.history.map((entry) => `<div class="data-row"><div><strong>${escapeHtml(entry.product_name_snapshot || `Item ${entry.order_item_id}`)}</strong><small>${escapeHtml(entry.changed_by_name)} · ${formatDate(entry.changed_at, { time: true })}</small></div><div>${orderStatusChip(entry.new_status)}${entry.note ? `<small>${escapeHtml(entry.note)}</small>` : ''}</div></div>`).join('')}</div>` : '<p class="text-secondary">No status changes have been recorded.</p>'}</section>`,
     ),
   };
 }
