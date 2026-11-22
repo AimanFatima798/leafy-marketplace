@@ -153,7 +153,10 @@ export function createApp({ environment, database, logger, overrides = {} }) {
     }),
   );
 
-  app.use('/api/v1/health', createHealthRouter({ database }));
+  app.use(
+    '/api/v1/health',
+    createHealthRouter({ database, diagnosticToken: environment.DATABASE_DIAGNOSTIC_TOKEN }),
+  );
   app.use('/api/v1/auth', createAuthRouter({ authService }));
   app.use('/api/v1/plants', createCatalogueRouter({ service: catalogueService }));
   app.use(

@@ -29,13 +29,36 @@ describe('health endpoint', () => {
   });
 
   it('does not expose database failures', async () => {
-    const database = { query: vi.fn().mockRejectedValue(new Error('secret database failure')) };
+    const databaseError = Object.assign(new Error('secret database failure'), {
+      code: 'ETIMEDOUT',
+    });
+    const database = { query: vi.fn().mockRejectedValue(databaseError) };
     const app = createApp({ environment, database, logger: pino({ level: 'silent' }) });
 
     const response = await request(app).get('/api/v1/health');
 
-    expect(response.status).toBe(500);
-    expect(response.body.error.code).toBe('INTERNAL_ERROR');
+    expect(response.status).toBe(503);
+    expect(response.body.error.code).toBe('DATABASE_UNAVAILABLE');
+    expect(response.body.error.details).toBeUndefined();
+    expect(JSON.stringify(response.body)).not.toContain('secret database failure');
+  });
+
+  it('returns only a sanitized database code to authorized diagnostics', async () => {
+    const databaseError = Object.assign(new Error('secret database failure'), {
+      code: 'ETIMEDOUT',
+    });
+    const app = createApp({
+      environment: { ...environment, DATABASE_DIAGNOSTIC_TOKEN: 'd'.repeat(48) },
+      database: { query: vi.fn().mockRejectedValue(databaseError) },
+      logger: pino({ level: 'silent' }),
+    });
+
+    const response = await request(app)
+      .get('/api/v1/health')
+      .set('x-diagnostic-token', 'd'.repeat(48));
+
+    expect(response.status).toBe(503);
+    expect(response.body.error.details).toEqual({ databaseCode: 'ETIMEDOUT' });
     expect(JSON.stringify(response.body)).not.toContain('secret database failure');
   });
 

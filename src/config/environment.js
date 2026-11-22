@@ -16,6 +16,10 @@ const environmentSchema = z
       .default('false')
       .transform((value) => value === 'true'),
     DATABASE_SSL_CA_BASE64: optionalText,
+    DATABASE_DIAGNOSTIC_TOKEN: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().min(32).optional(),
+    ),
     TEST_DATABASE_URL: optionalText,
     SESSION_SECRET: z.string().min(32, 'SESSION_SECRET must contain at least 32 characters'),
     COOKIE_SECRET: z.string().min(32, 'COOKIE_SECRET must contain at least 32 characters'),
