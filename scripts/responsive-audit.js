@@ -202,15 +202,15 @@ async function waitFor(client, expression, timeoutMs = 15_000) {
 }
 
 async function navigate(client, url) {
-  const loaded = client.once('Page.loadEventFired');
   await client.send('Page.navigate', { url });
-  await loaded;
+  await waitFor(client, `document.readyState !== 'loading'`, 30_000);
   await waitFor(
     client,
     `(() => {
       const main = document.querySelector('#main-content');
       return main && main.textContent.trim().length > 0 && !main.querySelector('.state-panel');
     })()`,
+    30_000,
   );
 }
 
@@ -265,7 +265,7 @@ const layoutAuditExpression = `(() => {
     .filter((image) => {
       const bounds = image.getBoundingClientRect();
       const visible = bounds.width > 0 && bounds.bottom >= 0 && bounds.top <= viewportHeight;
-      return visible && (!image.complete || image.naturalWidth === 0);
+      return visible && image.complete && image.naturalWidth === 0;
     })
     .map((image) => image.currentSrc || image.src);
   const tableContainers = [...document.querySelectorAll('.responsive-table')].map((container) => {
@@ -480,6 +480,13 @@ async function addRoleRoutes(client, baseUrl, role, routes, report) {
 
 async function main() {
   const baseUrl = new URL(process.env.RESPONSIVE_AUDIT_URL ?? 'http://localhost:3000');
+  const homepageOnly = process.env.RESPONSIVE_AUDIT_HOME_ONLY === 'true';
+  const primaryViewportsOnly = process.env.RESPONSIVE_AUDIT_PRIMARY_VIEWPORTS_ONLY === 'true';
+  const takeScreenshots = process.env.RESPONSIVE_AUDIT_SCREENSHOTS !== 'false';
+  const requestedViewportNames = (process.env.RESPONSIVE_AUDIT_VIEWPORTS ?? '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean);
   if (!['http:', 'https:'].includes(baseUrl.protocol))
     throw new Error('Invalid audit URL protocol.');
   const browserPath = await firstExistingPath(browserCandidates());
@@ -507,7 +514,13 @@ async function main() {
     { stdio: 'ignore' },
   );
 
-  const allViewports = [...primaryViewports, ...orientationViewports];
+  const availableViewports = primaryViewportsOnly
+    ? primaryViewports
+    : [...primaryViewports, ...orientationViewports];
+  const allViewports = requestedViewportNames.length
+    ? availableViewports.filter((viewport) => requestedViewportNames.includes(viewport.name))
+    : availableViewports;
+  if (!allViewports.length) throw new Error('No requested responsive audit viewports were found.');
   const report = {
     baseUrl: baseUrl.origin,
     viewports: allViewports,
@@ -521,10 +534,10 @@ async function main() {
       client.send('Runtime.enable'),
       client.send('Network.enable'),
     ]);
-    await addDiscoveredRoutes(client, baseUrl.origin, report);
+    if (!homepageOnly) await addDiscoveredRoutes(client, baseUrl.origin, report);
 
     for (const viewport of allViewports) {
-      for (const route of routeGroups.public) {
+      for (const route of homepageOnly ? ['/'] : routeGroups.public) {
         report.results.push(
           await auditRoute(
             client,
@@ -532,13 +545,13 @@ async function main() {
             route,
             viewport,
             screenshotDirectory,
-            route === '/',
+            takeScreenshots && route === '/',
           ),
         );
       }
     }
 
-    for (const [role, routes] of Object.entries(routeGroups)) {
+    for (const [role, routes] of homepageOnly ? [] : Object.entries(routeGroups)) {
       if (role === 'public') continue;
       const credentials = roleCredentials[role];
       const dashboardPath = role === 'nursery_owner' ? '/nursery' : `/${role}`;
@@ -576,7 +589,7 @@ async function main() {
               route,
               viewport,
               screenshotDirectory,
-              route === dashboardPath,
+              takeScreenshots && route === dashboardPath,
             ),
           );
         }
