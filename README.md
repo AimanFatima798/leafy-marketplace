@@ -167,6 +167,8 @@ For real-database verification, point `TEST_DATABASE_URL` at the isolated `leafy
 
 For production provisioning, run migrations with the administrative connection and then run `npm run db:provision-user` with `DATABASE_ADMIN_URL`, a generated `DATABASE_APP_PASSWORD`, and `DATABASE_SSL_CA_BASE64`. Only the resulting restricted `leafy_app` URL belongs in the Vercel `DATABASE_URL`; never store the administrative URL in Vercel.
 
+`vercel.json` installs runtime dependencies only. Browser assets are versioned under `public/` and must be rebuilt and committed with `npm run build` whenever their source changes.
+
 Do not deploy a local MySQL Workbench connection: Workbench is a GUI, not a hosted database.
 
 ## Product specification

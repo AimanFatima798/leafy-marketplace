@@ -5,7 +5,7 @@
   "description": "Leafy multi-vendor plant marketplace and care management system",
   "type": "module",
   "engines": {
-    "node": ">=22.0.0"
+    "node": "22.x"
   },
   "overrides": {
     "@vercel/cli-config": {
