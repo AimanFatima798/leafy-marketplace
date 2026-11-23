@@ -4,10 +4,7 @@ import { asyncHandler } from '../lib/async-handler.js';
 import { sendSuccess } from '../lib/api-response.js';
 import { parsePagination } from '../lib/pagination.js';
 import { requireRole } from '../middleware/authentication.js';
-import {
-  guestCheckoutRateLimit,
-  guestOrderTrackingRateLimit,
-} from '../middleware/rate-limits.js';
+import { guestCheckoutRateLimit, guestOrderTrackingRateLimit } from '../middleware/rate-limits.js';
 
 const customerOnly = requireRole('customer');
 const idSchema = z.string().regex(/^[1-9][0-9]*$/);
@@ -56,8 +53,15 @@ const deliverySchema = z
   .strict();
 const trackingSchema = z
   .object({
-    orderNumber: z.string().trim().toUpperCase().regex(/^LFY-[0-9]{8}-[A-Z0-9_-]{6,20}$/),
-    trackingToken: z.string().trim().regex(/^[A-Za-z0-9_-]{43,128}$/),
+    orderNumber: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^LFY-[0-9]{8}-[A-Z0-9_-]{6,20}$/),
+    trackingToken: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9_-]{43,128}$/),
   })
   .strict();
 
@@ -182,11 +186,9 @@ export function createCommerceRouter({ service }) {
         .parse(request.body);
       sendSuccess(
         response,
-        await service.mergeGuestShopping(
-          request.identity.id,
-          input.cartItems,
-          [...new Set(input.wishlistPlantIds)],
-        ),
+        await service.mergeGuestShopping(request.identity.id, input.cartItems, [
+          ...new Set(input.wishlistPlantIds),
+        ]),
       );
     }),
   );
@@ -206,11 +208,7 @@ export function createCommerceRouter({ service }) {
       const input = trackingSchema.parse(request.body);
       sendSuccess(
         response,
-        await service.claimGuestOrder(
-          request.identity.id,
-          input.orderNumber,
-          input.trackingToken,
-        ),
+        await service.claimGuestOrder(request.identity.id, input.orderNumber, input.trackingToken),
       );
     }),
   );
@@ -219,7 +217,11 @@ export function createCommerceRouter({ service }) {
     customerOnly,
     asyncHandler(async (request, response) => {
       const pagination = parsePagination(request.query);
-      const result = await service.listOrders(request.identity.id, pagination);
+      const filters = z
+        .object({ status: z.enum(['delivered']).optional() })
+        .passthrough()
+        .parse(request.query);
+      const result = await service.listOrders(request.identity.id, pagination, filters);
       sendSuccess(response, result.items, 200, result.meta);
     }),
   );

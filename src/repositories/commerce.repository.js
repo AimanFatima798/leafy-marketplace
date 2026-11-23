@@ -118,14 +118,7 @@ async function createOrderFromItems(
       `INSERT INTO order_items
          (order_id, plant_id, nursery_id, product_name_snapshot, unit_price_snapshot, quantity)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [
-        orderResult.insertId,
-        item.plant_id,
-        item.nursery_id,
-        item.name,
-        item.price,
-        item.quantity,
-      ],
+      [orderResult.insertId, item.plant_id, item.nursery_id, item.name, item.price, item.quantity],
     );
     await connection.execute(
       `INSERT INTO order_item_status_history (order_item_id, old_status, new_status, changed_by)
@@ -451,11 +444,9 @@ export function createCommerceRepository(database) {
     async trackGuestOrder(orderNumberValue, trackingTokenHash) {
       const [orders] = await database.execute(
         `SELECT o.id, o.order_number, o.subtotal_amount, o.delivery_amount, o.total_amount,
-                o.currency, o.payment_method, o.payment_status, o.created_at,
-                goc.full_name, goc.email
+                o.currency, o.payment_method, o.payment_status, o.created_at
          FROM guest_order_access goa
          INNER JOIN orders o ON o.id = goa.order_id
-         INNER JOIN guest_order_contacts goc ON goc.order_id = o.id
          WHERE o.order_number = ? AND goa.tracking_token_hash = ?
          LIMIT 1`,
         [orderNumberValue, trackingTokenHash],
@@ -535,9 +526,7 @@ export function createCommerceRepository(database) {
           plants
             .filter(
               (plant) =>
-                plant.plant_id &&
-                plant.status === 'active' &&
-                plant.nursery_status === 'approved',
+                plant.plant_id && plant.status === 'active' && plant.nursery_status === 'approved',
             )
             .map((plant) => [String(plant.plant_id), plant]),
         );
@@ -550,9 +539,10 @@ export function createCommerceRepository(database) {
           );
           cartId = carts[0]?.id;
           if (!cartId) {
-            const [cartResult] = await connection.execute('INSERT INTO carts (user_id) VALUES (?)', [
-              userId,
-            ]);
+            const [cartResult] = await connection.execute(
+              'INSERT INTO carts (user_id) VALUES (?)',
+              [userId],
+            );
             cartId = cartResult.insertId;
           }
         }
@@ -565,7 +555,13 @@ export function createCommerceRepository(database) {
           await connection.execute(
             `INSERT INTO cart_items (cart_id, plant_id, quantity) VALUES (?, ?, ?)
              ON DUPLICATE KEY UPDATE quantity = LEAST(?, cart_items.quantity + ?)`,
-            [cartId, item.plantId, Math.min(item.quantity, maximumQuantity), maximumQuantity, item.quantity],
+            [
+              cartId,
+              item.plantId,
+              Math.min(item.quantity, maximumQuantity),
+              maximumQuantity,
+              item.quantity,
+            ],
           );
           mergedCartItems += 1;
         }
@@ -590,7 +586,19 @@ export function createCommerceRepository(database) {
       }
     },
 
-    async listOrders(userId, pagination) {
+    async listOrders(userId, pagination, { status } = {}) {
+      const statusCondition =
+        status === 'delivered'
+          ? `AND EXISTS (SELECT 1 FROM order_items delivered_oi WHERE delivered_oi.order_id = o.id)
+             AND NOT EXISTS (
+               SELECT 1 FROM order_items incomplete_oi
+               WHERE incomplete_oi.order_id = o.id AND incomplete_oi.status NOT IN ('delivered', 'cancelled')
+             )
+             AND EXISTS (
+               SELECT 1 FROM order_items completed_oi
+               WHERE completed_oi.order_id = o.id AND completed_oi.status = 'delivered'
+             )`
+          : '';
       const [rows] = await database.execute(
         `SELECT o.id, o.order_number, o.total_amount, o.currency, o.payment_method,
                 o.payment_status, o.created_at,
@@ -599,13 +607,14 @@ export function createCommerceRepository(database) {
          FROM orders o
          INNER JOIN order_items oi ON oi.order_id = o.id
          WHERE o.user_id = ?
+         ${statusCondition}
          GROUP BY o.id
          ORDER BY o.created_at DESC, o.id DESC
          LIMIT ? OFFSET ?`,
         [userId, pagination.pageSize, pagination.offset],
       );
       const [countRows] = await database.execute(
-        'SELECT COUNT(*) AS total FROM orders WHERE user_id = ?',
+        `SELECT COUNT(*) AS total FROM orders o WHERE o.user_id = ? ${statusCondition}`,
         [userId],
       );
       return { items: rows, total: Number(countRows[0].total) };
@@ -622,6 +631,13 @@ export function createCommerceRepository(database) {
                   ORDER BY pt.verified_at DESC, pt.id DESC
                   LIMIT 1
                 ) AS payment_reference
+                ,(
+                  SELECT pt.provider
+                  FROM payment_transactions pt
+                  WHERE pt.order_id = orders.id AND pt.status = 'paid'
+                  ORDER BY pt.verified_at DESC, pt.id DESC
+                  LIMIT 1
+                ) AS payment_provider
          FROM orders WHERE id = ? AND user_id = ? LIMIT 1`,
         [orderId, userId],
       );

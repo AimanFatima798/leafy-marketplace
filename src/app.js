@@ -70,7 +70,8 @@ export function createApp({ environment, database, logger, overrides = {} }) {
   const commerceService =
     overrides.commerceService ??
     createCommerceService(createCommerceRepository(database), {
-      simulatedCardPaymentsEnabled: environment.SIMULATED_CARD_PAYMENTS_ENABLED,
+      simulatedCardPaymentsEnabled:
+        environment.NODE_ENV !== 'production' && environment.SIMULATED_CARD_PAYMENTS_ENABLED,
     });
   const gardenService =
     overrides.gardenService ?? createGardenService(createGardenRepository(database));

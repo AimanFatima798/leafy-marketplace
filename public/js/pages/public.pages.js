@@ -104,7 +104,7 @@ export async function shopPage(url) {
       <section class="container shop-layout">
         <aside class="filter-panel"><form method="get" action="/shop" data-navigation-form>
           <h2>Filter plants</h2>
-          <label>Search<input name="search" type="search" maxlength="100" value="${escapeHtml(query.get('search') || '')}" placeholder="Plant name"></label>
+          <label>Search<input id="shop-search" name="search" type="search" maxlength="100" value="${escapeHtml(query.get('search') || '')}" placeholder="Plant name"></label>
           <label>Category<select name="category"><option value="">All categories</option>${categories.map((category) => `<option value="${escapeHtml(category.slug)}" ${query.get('category') === category.slug ? 'selected' : ''}>${escapeHtml(category.name)}</option>`).join('')}</select></label>
           <label>Space<select name="plantType"><option value="">Indoor & outdoor</option><option value="indoor" ${query.get('plantType') === 'indoor' ? 'selected' : ''}>Indoor</option><option value="outdoor" ${query.get('plantType') === 'outdoor' ? 'selected' : ''}>Outdoor</option></select></label>
           <label>Light<select name="lightLevel"><option value="">Any light</option><option value="low">Low</option><option value="medium">Medium</option><option value="bright_indirect">Bright indirect</option><option value="direct">Direct</option></select></label>
@@ -116,6 +116,9 @@ export async function shopPage(url) {
         ${plants.length ? `<div class="plant-grid">${plants.map((plant) => plantCard(plant)).join('')}</div>` : emptyView('No plants match yet', 'Try clearing a filter or searching for a different plant.')}
         ${pagination(meta, query)}</div>
       </section>`,
+      afterRender() {
+        if (query.get('focus') === 'search') document.querySelector('#shop-search')?.focus();
+      },
     };
   } catch (error) {
     return {

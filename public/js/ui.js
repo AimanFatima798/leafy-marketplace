@@ -62,7 +62,7 @@ export function plantCard(plant, options = {}) {
           options.actions === false
             ? ''
             : `<div class="card-actions">
-                <button class="icon-button" type="button" data-action="wishlist" data-plant-id="${escapeHtml(plant.id)}" aria-label="Save ${escapeHtml(plant.name)} to wishlist">♡</button>
+                <button class="icon-button" type="button" data-action="wishlist" data-plant-id="${escapeHtml(plant.id)}" aria-label="Save ${escapeHtml(plant.name)} to wishlist">&#9825;</button>
                 <button class="btn btn-sm btn-primary" type="button" data-action="cart" data-plant-id="${escapeHtml(plant.id)}" ${outOfStock ? 'disabled' : ''}>Add</button>
               </div>`
         }

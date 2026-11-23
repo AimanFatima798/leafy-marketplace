@@ -34,13 +34,35 @@
           </button>
           <div class="collapse navbar-collapse" id="main-navigation">
             <ul class="navbar-nav mx-auto gap-lg-2">
+              <li class="nav-item"><a class="nav-link" href="/" data-link>Home</a></li>
               <li class="nav-item"><a class="nav-link" href="/shop" data-link>Shop</a></li>
-              <li class="nav-item"><a class="nav-link" href="/about" data-link>About</a></li>
-              <li class="nav-item"><a class="nav-link" href="/contact" data-link>Help</a></li>
+              <li class="nav-item">
+                <a class="nav-link" href="/shop?focus=search" data-link>Search</a>
+              </li>
             </ul>
-            <div class="d-flex align-items-center gap-2" id="account-actions">
-              <a class="btn btn-link text-decoration-none" href="/login" data-link>Sign in</a>
-              <a class="btn btn-primary" href="/register" data-link>Join Leafy</a>
+            <div class="storefront-actions">
+              <a class="nav-icon-button" href="/wishlist" data-link aria-label="Wishlist">
+                <span class="nav-icon" aria-hidden="true">&#9825;</span>
+                <span class="nav-action-label">Wishlist</span>
+                <span class="nav-count" data-wishlist-count hidden>0</span>
+              </a>
+              <button
+                class="nav-icon-button"
+                type="button"
+                data-action="open-cart-drawer"
+                aria-controls="cart-drawer"
+                aria-expanded="false"
+              >
+                <span class="nav-icon" aria-hidden="true">&#128722;</span>
+                <span class="nav-action-label">Cart</span>
+                <span class="nav-count" data-cart-count hidden>0</span>
+              </button>
+              <div class="account-actions" id="account-actions">
+                <a class="nav-icon-button" href="/login" data-link
+                  ><span class="nav-icon" aria-hidden="true">&#9679;</span
+                  ><span class="nav-action-label">Login</span></a
+                >
+              </div>
             </div>
           </div>
         </div>
@@ -60,6 +82,7 @@
           <a href="/shop" data-link>Shop plants</a>
           <a href="/about" data-link>Our story</a>
           <a href="/contact" data-link>Help & contact</a>
+          <a href="/track-order" data-link>Track guest order</a>
         </div>
         <div>
           <h2>For nurseries</h2>
@@ -72,6 +95,24 @@
         <span>Plant care varies by species, season and environment.</span>
       </div>
     </footer>
+    <div class="cart-drawer-backdrop" data-action="close-cart-drawer" aria-hidden="true"></div>
+    <aside class="cart-drawer" id="cart-drawer" aria-label="Shopping cart" aria-hidden="true">
+      <div class="cart-drawer-header">
+        <div>
+          <p class="eyebrow">Your selection</p>
+          <h2>Shopping cart</h2>
+        </div>
+        <button
+          class="icon-button"
+          type="button"
+          data-action="close-cart-drawer"
+          aria-label="Close cart"
+        >
+          &times;
+        </button>
+      </div>
+      <div class="cart-drawer-content" data-cart-drawer-content></div>
+    </aside>
     <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
     <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js" defer></script>
   </body>

@@ -13,21 +13,26 @@ import {
 const navigation = [
   ['/customer', 'Overview'],
   ['/customer/orders', 'My orders'],
-  ['/customer/wishlist', 'Wishlist'],
-  ['/customer/cart', 'Cart'],
+  ['/customer/orders/delivered', 'Delivered orders'],
   ['/customer/garden', 'My Garden'],
-  ['/customer/reminders', 'Reminders'],
+  ['/customer/reminders', 'Care reminders'],
   ['/customer/profile', 'Profile'],
 ];
 
 function layout(title, active, content) {
-  return dashboardLayout({ title, eyebrow: 'Customer dashboard', navigation, active, content });
+  return dashboardLayout({
+    title,
+    eyebrow: 'Customer dashboard',
+    navigation,
+    active,
+    content: `<div class="dashboard-shopping-link"><a class="btn btn-outline-dark btn-sm" href="/shop" data-link>Continue shopping</a></div>${content}`,
+  });
 }
 
 export async function customerOverviewPage() {
-  const [orders, wishlist, garden, reminders] = await Promise.all([
+  const [orders, delivered, garden, reminders] = await Promise.all([
     api('/orders?pageSize=3'),
-    api('/wishlist'),
+    api('/orders?status=delivered&pageSize=1'),
     api('/garden'),
     api('/reminders'),
   ]);
@@ -37,7 +42,7 @@ export async function customerOverviewPage() {
     html: layout(
       'Welcome back',
       '/customer',
-      `<div class="metric-grid"><article><small>Recent orders</small><strong>${orders.meta.total}</strong><a href="/customer/orders" data-link>View orders</a></article><article><small>Saved plants</small><strong>${wishlist.data.length}</strong><a href="/customer/wishlist" data-link>Open wishlist</a></article><article><small>Garden plants</small><strong>${garden.data.length}</strong><a href="/customer/garden" data-link>View garden</a></article><article><small>Due reminders</small><strong>${due.length}</strong><a href="/customer/reminders" data-link>Review reminders</a></article></div>
+      `<div class="metric-grid"><article><small>All orders</small><strong>${orders.meta.total}</strong><a href="/customer/orders" data-link>View orders</a></article><article><small>Delivered orders</small><strong>${delivered.meta.total}</strong><a href="/customer/orders/delivered" data-link>View delivered</a></article><article><small>Garden plants</small><strong>${garden.data.length}</strong><a href="/customer/garden" data-link>View garden</a></article><article><small>Due reminders</small><strong>${due.length}</strong><a href="/customer/reminders" data-link>Review reminders</a></article></div>
       <div class="dashboard-grid"><section class="dashboard-card"><div class="card-heading"><h2>Recent orders</h2><a href="/customer/orders" data-link>View all</a></div>${orders.data.length ? orderRows(orders.data) : emptyView('No orders yet', 'Your first order will appear here.', '<a class="btn btn-primary" href="/shop" data-link>Shop plants</a>')}</section><section class="dashboard-card"><div class="card-heading"><h2>Coming up</h2><a href="/customer/reminders" data-link>Manage</a></div>${reminders.data.length ? reminders.data.slice(0, 4).map(reminderRow).join('') : '<p class="text-secondary">No active reminders. Add one from My Garden whenever it helps.</p>'}</section></div>`,
     ),
   };
@@ -115,13 +120,30 @@ export async function ordersPage() {
     html: layout(
       'My orders',
       '/customer/orders',
+      `${
+        data.length
+          ? `<section class="dashboard-card"><div class="card-heading"><h2>${meta.total} order${meta.total === 1 ? '' : 's'}</h2></div>${orderRows(data)}</section>`
+          : emptyView(
+              'No orders yet',
+              'Once you check out, order progress will appear here.',
+              '<a class="btn btn-primary" href="/shop" data-link>Find a plant</a>',
+            )
+      }
+      <form class="dashboard-card surface-form claim-order-form" data-form="claim-order"><h2>Claim a guest order</h2><p class="text-secondary">Enter the order number and private tracking token shown after guest checkout. A matching email address alone is never enough.</p><div class="form-grid"><label>Order number<input name="orderNumber" required maxlength="40" autocomplete="off" placeholder="LFY-..."></label><label>Private tracking token<input name="trackingToken" required minlength="40" maxlength="120" autocomplete="off"></label></div><div class="form-feedback" aria-live="polite"></div><button class="btn btn-outline-dark" type="submit">Add to My Orders</button></form>`,
+    ),
+  };
+}
+
+export async function deliveredOrdersPage() {
+  const { data, meta } = await api('/orders?status=delivered&pageSize=20');
+  return {
+    title: 'Delivered orders',
+    html: layout(
+      'Delivered orders',
+      '/customer/orders/delivered',
       data.length
-        ? `<section class="dashboard-card"><div class="card-heading"><h2>${meta.total} order${meta.total === 1 ? '' : 's'}</h2></div>${orderRows(data)}</section>`
-        : emptyView(
-            'No orders yet',
-            'Once you check out, order progress will appear here.',
-            '<a class="btn btn-primary" href="/shop" data-link>Find a plant</a>',
-          ),
+        ? `<section class="dashboard-card"><div class="card-heading"><h2>${meta.total} delivered order${meta.total === 1 ? '' : 's'}</h2></div>${orderRows(data)}</section>`
+        : emptyView('No delivered orders yet', 'Completed deliveries will remain available here.'),
     ),
   };
 }
@@ -129,7 +151,12 @@ export async function ordersPage() {
 export async function orderDetailPage(id) {
   const { data: order } = await api(`/orders/${id}`);
   const isHistoricalOnlinePayment = order.payment_method !== 'cod';
-  const paymentMethod = isHistoricalOnlinePayment ? 'Previous online payment' : 'Cash on Delivery';
+  const paymentMethod =
+    order.payment_provider === 'simulation'
+      ? 'Simulated card payment (test only)'
+      : isHistoricalOnlinePayment
+        ? 'Previous online payment'
+        : 'Cash on Delivery';
   const paymentNotice =
     isHistoricalOnlinePayment && order.payment_status === 'paid'
       ? '<div class="alert alert-success">This order has a previously verified online payment.</div>'

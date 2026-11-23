@@ -122,7 +122,15 @@ export function createCommerceService(repository, { simulatedCardPaymentsEnabled
       return { simulatedCardPaymentsEnabled, deliveryAmount: DELIVERY_AMOUNT, currency: 'PKR' };
     },
     async quote(requestedItems) {
-      return cartResponse(await repository.quoteItems(requestedItems));
+      const items = await repository.quoteItems(requestedItems);
+      if (items.length !== requestedItems.length) {
+        throw new ApplicationError({
+          code: 'PLANT_UNAVAILABLE',
+          message: 'A saved plant is no longer available. Remove it from your cart to continue.',
+          status: 409,
+        });
+      }
+      return cartResponse(items);
     },
     async wishlist(userId) {
       return (await repository.listWishlist(userId)).map((item) => ({
@@ -227,8 +235,8 @@ export function createCommerceService(repository, { simulatedCardPaymentsEnabled
       if (result.error) checkoutError(result);
       return result;
     },
-    async listOrders(userId, pagination) {
-      const result = await repository.listOrders(userId, pagination);
+    async listOrders(userId, pagination, filters) {
+      const result = await repository.listOrders(userId, pagination, filters);
       return {
         items: result.items.map((order) => ({
           ...identifiers(order),

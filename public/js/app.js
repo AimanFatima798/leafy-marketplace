@@ -2,22 +2,44 @@ import { api, ApiError, clearCsrf } from './api.js';
 import { errorView, escapeHtml, formError, loadingView } from './ui.js';
 import { aboutPage, contactPage, homePage, plantPage, shopPage } from './pages/public.pages.js';
 import {
+  cartDrawerMarkup,
+  loadShoppingCart,
+  orderConfirmationPage,
+  publicCartPage,
+  publicCheckoutPage,
+  publicWishlistPage,
+  trackOrderPage,
+  trackingResultMarkup,
+} from './pages/shopping.pages.js';
+import {
   forgotPasswordPage,
   loginPage,
   registerPage,
   resetPasswordPage,
 } from './pages/auth.pages.js';
 import {
-  cartPage,
-  checkoutPage,
   customerOverviewPage,
+  deliveredOrdersPage,
   gardenPage,
   orderDetailPage,
   ordersPage,
   profilePage,
   remindersPage,
-  wishlistPage,
 } from './pages/customer.pages.js';
+import {
+  addGuestCartItem,
+  addGuestWishlistItem,
+  clearGuestCart,
+  clearGuestWishlist,
+  createGuestCheckoutAccess,
+  guestCart,
+  guestShoppingCounts,
+  guestWishlist,
+  hasGuestShopping,
+  removeGuestCartItem,
+  removeGuestWishlistItem,
+  setGuestCartQuantity,
+} from './shopping.js';
 import {
   editPlantPage,
   newPlantPage,
@@ -46,9 +68,30 @@ import {
 
 const main = document.querySelector('#main-content');
 const accountActions = document.querySelector('#account-actions');
+const cartDrawer = document.querySelector('#cart-drawer');
+const cartDrawerContent = document.querySelector('[data-cart-drawer-content]');
 document.querySelector('#current-year').textContent = new Date().getFullYear();
 
 const state = { user: null, identityLoaded: false };
+const PENDING_GUEST_CHECKOUT_KEY = 'leafy.pendingGuestCheckout.v1';
+
+function pendingGuestCheckoutAccess(items) {
+  const cartSignature = JSON.stringify(items);
+  try {
+    const pending = JSON.parse(window.sessionStorage.getItem(PENDING_GUEST_CHECKOUT_KEY));
+    if (
+      pending?.cartSignature === cartSignature &&
+      typeof pending?.idempotencyKey === 'string' &&
+      typeof pending?.trackingToken === 'string'
+    )
+      return pending;
+  } catch {
+    window.sessionStorage.removeItem(PENDING_GUEST_CHECKOUT_KEY);
+  }
+  const pending = { cartSignature, ...createGuestCheckoutAccess() };
+  window.sessionStorage.setItem(PENDING_GUEST_CHECKOUT_KEY, JSON.stringify(pending));
+  return pending;
+}
 
 function setDashboardMenu(open, { restoreFocus = false } = {}) {
   const shell = document.querySelector('.dashboard-shell');
@@ -73,6 +116,11 @@ const routes = [
   [/^\/$/, () => homePage()],
   [/^\/shop$/, (url) => shopPage(url)],
   [/^\/plants\/([a-z0-9-]+)$/, (_url, match) => plantPage(match[1])],
+  [/^\/wishlist$/, () => publicWishlistPage(state.user)],
+  [/^\/cart$/, () => publicCartPage(state.user)],
+  [/^\/checkout$/, () => publicCheckoutPage(state.user)],
+  [/^\/order-confirmation$/, () => orderConfirmationPage()],
+  [/^\/track-order$/, () => trackOrderPage()],
   [/^\/about$/, () => aboutPage()],
   [/^\/contact$/, () => contactPage()],
   [/^\/login$/, (url) => loginPage(url)],
@@ -80,10 +128,8 @@ const routes = [
   [/^\/forgot-password$/, () => forgotPasswordPage()],
   [/^\/reset-password$/, (url) => resetPasswordPage(url)],
   [/^\/customer$/, () => customerOverviewPage()],
-  [/^\/customer\/wishlist$/, () => wishlistPage()],
-  [/^\/customer\/cart$/, () => cartPage()],
-  [/^\/customer\/checkout$/, () => checkoutPage()],
   [/^\/customer\/orders$/, () => ordersPage()],
+  [/^\/customer\/orders\/delivered$/, () => deliveredOrdersPage()],
   [/^\/customer\/orders\/([1-9][0-9]*)$/, (_url, match) => orderDetailPage(match[1])],
   [/^\/customer\/garden$/, () => gardenPage()],
   [/^\/customer\/reminders$/, () => remindersPage()],
@@ -116,9 +162,75 @@ function dashboardFor(user = state.user) {
 
 function updateNavigation() {
   if (state.user) {
-    accountActions.innerHTML = `<a class="btn btn-link text-decoration-none" href="${dashboardFor()}" data-link>${escapeHtml(state.user.name)}</a><button class="btn btn-outline-dark" type="button" data-action="logout">Sign out</button>`;
+    accountActions.innerHTML = `<a class="nav-icon-button" href="${dashboardFor()}" data-link aria-label="Open account"><span class="nav-icon" aria-hidden="true">&#9679;</span><span class="nav-action-label">${escapeHtml(state.user.name)}</span></a><button class="nav-signout" type="button" data-action="logout">Sign out</button>`;
   } else {
-    accountActions.innerHTML = `<a class="btn btn-link text-decoration-none" href="/login" data-link>Sign in</a><a class="btn btn-primary" href="/register" data-link>Join Leafy</a>`;
+    accountActions.innerHTML = `<a class="nav-icon-button" href="/login" data-link><span class="nav-icon" aria-hidden="true">&#9679;</span><span class="nav-action-label">Login</span></a>`;
+  }
+}
+
+function usesAccountShopping() {
+  return state.user?.role === 'customer';
+}
+
+async function mergeGuestShopping() {
+  if (!usesAccountShopping() || !hasGuestShopping()) return;
+  await api('/shopping/merge', {
+    method: 'POST',
+    body: { cartItems: guestCart(), wishlistPlantIds: guestWishlist() },
+  });
+  clearGuestCart();
+  clearGuestWishlist();
+}
+
+function setCount(selector, count) {
+  const badge = document.querySelector(selector);
+  if (!badge) return;
+  badge.textContent = count > 99 ? '99+' : String(count);
+  badge.hidden = count < 1;
+}
+
+async function updateShoppingBadges() {
+  try {
+    if (usesAccountShopping()) {
+      const [cartResponse, wishlistResponse] = await Promise.all([api('/cart'), api('/wishlist')]);
+      setCount(
+        '[data-cart-count]',
+        cartResponse.data.items.reduce((total, item) => total + item.quantity, 0),
+      );
+      setCount('[data-wishlist-count]', wishlistResponse.data.length);
+    } else {
+      const counts = guestShoppingCounts();
+      setCount('[data-cart-count]', counts.cart);
+      setCount('[data-wishlist-count]', counts.wishlist);
+    }
+  } catch {
+    setCount('[data-cart-count]', 0);
+    setCount('[data-wishlist-count]', 0);
+  }
+}
+
+async function refreshCartDrawer() {
+  if (!cartDrawerContent) return;
+  if (!state.identityLoaded) await identityPromise;
+  cartDrawerContent.innerHTML = loadingView('Checking your cart…');
+  try {
+    cartDrawerContent.innerHTML = cartDrawerMarkup(await loadShoppingCart(state.user), state.user);
+  } catch (error) {
+    cartDrawerContent.innerHTML = errorView(error);
+  }
+}
+
+function setCartDrawer(open) {
+  const shouldOpen = Boolean(open);
+  cartDrawer?.classList.toggle('open', shouldOpen);
+  cartDrawer?.setAttribute('aria-hidden', String(!shouldOpen));
+  document.body.classList.toggle('cart-drawer-open', shouldOpen);
+  document
+    .querySelector('[data-action="open-cart-drawer"]')
+    ?.setAttribute('aria-expanded', String(shouldOpen));
+  if (shouldOpen) {
+    void refreshCartDrawer();
+    cartDrawer?.querySelector('[data-action="close-cart-drawer"]')?.focus();
   }
 }
 
@@ -131,6 +243,14 @@ async function loadIdentity() {
   } finally {
     state.identityLoaded = true;
     updateNavigation();
+    if (usesAccountShopping()) {
+      try {
+        await mergeGuestShopping();
+      } catch {
+        // Keep local shopping data for the next safe merge attempt.
+      }
+    }
+    await updateShoppingBadges();
   }
 }
 
@@ -145,7 +265,9 @@ function guard(pathname) {
 
 async function render() {
   const url = new URL(window.location.href);
-  const requiresIdentity = /^(\/customer|\/nursery|\/admin)/.test(url.pathname);
+  const requiresIdentity = /^(\/customer|\/nursery|\/admin|\/wishlist$|\/cart$|\/checkout$)/.test(
+    url.pathname,
+  );
   if (requiresIdentity && !state.identityLoaded) {
     await identityPromise;
     return render();
@@ -212,6 +334,7 @@ function closeSiteNavigation() {
 export function navigate(href, replace = false) {
   const url = new URL(href, window.location.origin);
   if (url.origin !== window.location.origin) return;
+  setCartDrawer(false);
   closeSiteNavigation();
   window.history[replace ? 'replaceState' : 'pushState']({}, '', `${url.pathname}${url.search}`);
   render();
@@ -251,6 +374,8 @@ async function handleForm(event) {
         });
         state.user = data.user;
         updateNavigation();
+        if (usesAccountShopping()) await mergeGuestShopping();
+        await updateShoppingBadges();
         toast('Welcome back to Leafy.');
         const next = values.next?.startsWith('/') ? values.next : dashboardFor();
         return navigate(next, true);
@@ -301,26 +426,63 @@ async function handleForm(event) {
         });
         toast('Cart updated.');
         return render();
-      case 'checkout': {
-        if (values.paymentMethod !== 'cod')
-          throw new Error('Cash on Delivery is the only available payment method.');
-        const { data } = await api('/orders', {
-          method: 'POST',
-          body: {
-            name: values.name,
-            phone: values.phone,
-            address: {
-              line1: values.line1,
-              ...(values.line2 ? { line2: values.line2 } : {}),
-              city: values.city,
-              region: values.region,
-              postalCode: values.postalCode,
-            },
-            paymentMethod: 'cod',
+      case 'public-checkout': {
+        const delivery = {
+          name: values.name,
+          phone: values.phone,
+          ...(values.email ? { email: values.email } : {}),
+          address: {
+            line1: values.line1,
+            ...(values.line2 ? { line2: values.line2 } : {}),
+            city: values.city,
+            region: values.region,
+            postalCode: values.postalCode,
           },
+          paymentMethod: values.paymentMethod,
+        };
+        let response;
+        let trackingToken;
+        if (usesAccountShopping()) {
+          response = await api('/orders', { method: 'POST', body: delivery });
+        } else {
+          const items = guestCart();
+          const access = pendingGuestCheckoutAccess(items);
+          trackingToken = access.trackingToken;
+          response = await api('/guest/orders', {
+            method: 'POST',
+            body: {
+              delivery,
+              items,
+              idempotencyKey: access.idempotencyKey,
+              trackingToken: access.trackingToken,
+            },
+          });
+          clearGuestCart();
+          window.sessionStorage.removeItem(PENDING_GUEST_CHECKOUT_KEY);
+        }
+        const confirmation = { ...response.data, ...(trackingToken ? { trackingToken } : {}) };
+        window.sessionStorage.setItem('leafy.orderConfirmation', JSON.stringify(confirmation));
+        await updateShoppingBadges();
+        toast(`Order ${response.data.orderNumber} placed.`);
+        return navigate('/order-confirmation', true);
+      }
+      case 'track-order': {
+        const { data } = await api('/guest/orders/track', {
+          method: 'POST',
+          body: { orderNumber: values.orderNumber, trackingToken: values.trackingToken },
         });
-        toast(`Order ${data.orderNumber} placed with cash on delivery.`);
-        return navigate(`/customer/orders/${data.id}`, true);
+        const result = document.querySelector('[data-tracking-result]');
+        if (result) result.innerHTML = trackingResultMarkup(data);
+        feedback(form, 'Order found securely.', 'success');
+        break;
+      }
+      case 'claim-order': {
+        const { data } = await api('/orders/claim', {
+          method: 'POST',
+          body: { orderNumber: values.orderNumber, trackingToken: values.trackingToken },
+        });
+        toast('Guest order linked to your account.');
+        return navigate(`/customer/orders/${data.id}`);
       }
       case 'garden':
         await api('/garden', {
@@ -454,6 +616,9 @@ async function handleAction(event) {
   if (!button) return;
   const action = button.dataset.action;
   try {
+    if (!state.identityLoaded && ['cart', 'wishlist', 'open-cart-drawer'].includes(action)) {
+      await identityPromise;
+    }
     if (action === 'toggle-dashboard-menu') {
       const isOpen = document
         .querySelector('.dashboard-shell')
@@ -470,6 +635,7 @@ async function handleAction(event) {
       state.user = null;
       clearCsrf();
       updateNavigation();
+      await updateShoppingBadges();
       toast('You have been signed out.');
       return navigate('/', true);
     }
@@ -477,21 +643,63 @@ async function handleAction(event) {
       document.querySelector(`#${CSS.escape(button.dataset.target)}`)?.classList.toggle('open');
       return;
     }
+    if (action === 'open-cart-drawer') {
+      setCartDrawer(true);
+      return;
+    }
+    if (action === 'close-cart-drawer') {
+      setCartDrawer(false);
+      return;
+    }
     if (['cart', 'wishlist'].includes(action)) {
-      if (!state.user) return navigate(`/login?next=${encodeURIComponent(location.pathname)}`);
-      if (state.user.role !== 'customer')
-        return toast('Customer accounts can use shopping tools.', 'error');
-      await api(action === 'cart' ? '/cart/items' : '/wishlist', {
-        method: 'POST',
-        body: { plantId: button.dataset.plantId, ...(action === 'cart' ? { quantity: 1 } : {}) },
-      });
+      if (usesAccountShopping()) {
+        await api(action === 'cart' ? '/cart/items' : '/wishlist', {
+          method: 'POST',
+          body: { plantId: button.dataset.plantId, ...(action === 'cart' ? { quantity: 1 } : {}) },
+        });
+      } else if (action === 'cart') addGuestCartItem(button.dataset.plantId);
+      else addGuestWishlistItem(button.dataset.plantId);
+      await updateShoppingBadges();
+      if (cartDrawer?.classList.contains('open')) await refreshCartDrawer();
       toast(action === 'cart' ? 'Added to your cart.' : 'Saved to your wishlist.');
       return;
     }
     if (action === 'remove-cart') {
-      await api(`/cart/items/${button.dataset.itemId}`, { method: 'DELETE' });
+      if (usesAccountShopping())
+        await api(`/cart/items/${button.dataset.itemId}`, { method: 'DELETE' });
+      else removeGuestCartItem(button.dataset.plantId);
+      await updateShoppingBadges();
       toast('Item removed.');
-      return render();
+      if (cartDrawer?.classList.contains('open')) await refreshCartDrawer();
+      if (location.pathname === '/cart') return render();
+      return;
+    }
+    if (['cart-increase', 'cart-decrease'].includes(action)) {
+      const currentQuantity = Number(button.parentElement?.querySelector('span')?.textContent);
+      const nextQuantity = currentQuantity + (action === 'cart-increase' ? 1 : -1);
+      if (nextQuantity < 1) {
+        if (usesAccountShopping())
+          await api(`/cart/items/${button.dataset.itemId}`, { method: 'DELETE' });
+        else removeGuestCartItem(button.dataset.plantId);
+      } else if (usesAccountShopping()) {
+        await api(`/cart/items/${button.dataset.itemId}`, {
+          method: 'PATCH',
+          body: { quantity: nextQuantity },
+        });
+      } else setGuestCartQuantity(button.dataset.plantId, nextQuantity);
+      await updateShoppingBadges();
+      if (cartDrawer?.classList.contains('open')) await refreshCartDrawer();
+      if (location.pathname === '/cart') return render();
+      return;
+    }
+    if (action === 'remove-wishlist') {
+      if (usesAccountShopping())
+        await api(`/wishlist/${button.dataset.plantId}`, { method: 'DELETE' });
+      else removeGuestWishlistItem(button.dataset.plantId);
+      await updateShoppingBadges();
+      toast('Removed from your wishlist.');
+      if (location.pathname === '/wishlist') return render();
+      return;
     }
     if (action === 'cancel-order') {
       if (!window.confirm('Cancel this order and return all items to stock?')) return;
@@ -580,14 +788,26 @@ document.addEventListener('submit', (event) => {
 
 document.addEventListener('change', (event) => {
   if (handlePlantImageChange(event)) return;
+  if (event.target.matches('input[name="paymentMethod"]')) {
+    const notice = document.querySelector('[data-simulation-notice]');
+    if (notice) notice.hidden = event.target.value !== 'card';
+  }
   const form = event.target.closest('form[data-navigation-form]');
   if (form && event.target.matches('select')) form.requestSubmit();
+});
+
+document.addEventListener('leafy:shopping-change', () => {
+  void updateShoppingBadges();
+  if (cartDrawer?.classList.contains('open')) void refreshCartDrawer();
 });
 
 window.addEventListener('popstate', render);
 window.addEventListener('resize', () => setDashboardMenu(false));
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') setDashboardMenu(false, { restoreFocus: true });
+  if (event.key === 'Escape') {
+    setDashboardMenu(false, { restoreFocus: true });
+    setCartDrawer(false);
+  }
 });
 
 const identityPromise = loadIdentity().catch((error) => {

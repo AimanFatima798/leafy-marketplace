@@ -328,6 +328,11 @@ export function createAdminRepository(database) {
           `SELECT o.id, o.order_number, o.delivery_name, o.phone, o.address_snapshot,
                   o.subtotal_amount, o.delivery_amount, o.total_amount, o.currency,
                   o.payment_method, o.payment_status, o.created_at, o.updated_at,
+                  (
+                    SELECT pt.provider FROM payment_transactions pt
+                    WHERE pt.order_id = o.id AND pt.status = 'paid'
+                    ORDER BY pt.verified_at DESC, pt.id DESC LIMIT 1
+                  ) AS payment_provider,
                   u.id AS customer_id,
                   COALESCE(u.name, goc.full_name, 'Guest customer') AS customer_name,
                   COALESCE(u.email, goc.email, 'Guest checkout') AS customer_email
