@@ -430,7 +430,7 @@ async function handleForm(event) {
         const delivery = {
           name: values.name,
           phone: values.phone,
-          ...(values.email ? { email: values.email } : {}),
+          email: values.email,
           address: {
             line1: values.line1,
             ...(values.line2 ? { line2: values.line2 } : {}),

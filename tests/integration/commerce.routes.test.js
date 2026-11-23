@@ -176,7 +176,7 @@ describe('commerce routes', () => {
     expect(commerceService.checkout).not.toHaveBeenCalled();
   });
 
-  it('rejects an invalid optional email without starting checkout', async () => {
+  it('rejects an invalid email without starting checkout', async () => {
     const { app, commerceService } = context(null);
     const agent = request.agent(app);
     const csrfResponse = await agent.get('/api/v1/auth/csrf');
@@ -203,6 +203,35 @@ describe('commerce routes', () => {
 
     expect(response.status).toBe(422);
     expect(commerceService.guestCheckout).not.toHaveBeenCalled();
+  });
+
+  it('requires an email for registered checkout', async () => {
+    const { app, commerceService } = context({
+      id: 4,
+      name: 'Customer',
+      email: 'customer@example.com',
+      role: 'customer',
+      status: 'active',
+    });
+    const agent = request.agent(app);
+    const csrfToken = await signIn(agent);
+    const response = await agent
+      .post('/api/v1/orders')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', csrfToken)
+      .send({
+        name: 'Ayesha Khan',
+        phone: '+92 300 1234567',
+        address: {
+          line1: 'House 12, Green Street',
+          city: 'Lahore',
+          region: 'Punjab',
+          postalCode: '54000',
+        },
+      });
+
+    expect(response.status).toBe(422);
+    expect(commerceService.checkout).not.toHaveBeenCalled();
   });
 
   it.each(['cod', 'card', 'demo'])('rejects client payment override %s', async (paymentMethod) => {
@@ -278,6 +307,7 @@ describe('commerce routes', () => {
       delivery: {
         name: 'Guest Customer',
         phone: '+92 300 1234567',
+        email: 'guest@example.com',
         address: {
           line1: 'House 12, Green Street',
           city: 'Lahore',
@@ -301,6 +331,34 @@ describe('commerce routes', () => {
       body.items,
       expect.objectContaining({ idempotencyKey: body.idempotencyKey }),
     );
+  });
+
+  it('requires an email for guest checkout', async () => {
+    const { app, commerceService } = context(null);
+    const agent = request.agent(app);
+    const csrfResponse = await agent.get('/api/v1/auth/csrf');
+    const response = await agent
+      .post('/api/v1/guest/orders')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', csrfResponse.body.data.csrfToken)
+      .send({
+        delivery: {
+          name: 'Guest Customer',
+          phone: '+92 300 1234567',
+          address: {
+            line1: 'House 12, Green Street',
+            city: 'Lahore',
+            region: 'Punjab',
+            postalCode: '54000',
+          },
+        },
+        items: [{ plantId: '2', quantity: 1 }],
+        idempotencyKey: '123e4567-e89b-42d3-a456-426614174000',
+        trackingToken: 'a'.repeat(43),
+      });
+
+    expect(response.status).toBe(422);
+    expect(commerceService.guestCheckout).not.toHaveBeenCalled();
   });
 
   it('exposes only safe shopping configuration', async () => {

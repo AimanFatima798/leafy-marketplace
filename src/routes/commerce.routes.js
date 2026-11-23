@@ -13,10 +13,7 @@ const phoneSchema = z
   .string()
   .trim()
   .regex(/^\+?[0-9][0-9\s()-]{6,30}$/);
-const optionalEmailSchema = z.preprocess(
-  (value) => (value === '' ? undefined : value),
-  z.string().trim().toLowerCase().email().max(254).optional(),
-);
+const emailSchema = z.string().trim().toLowerCase().email().max(254);
 const shoppingItemsSchema = z
   .array(z.object({ plantId: idSchema, quantity: quantitySchema }).strict())
   .min(1)
@@ -38,7 +35,7 @@ const deliverySchema = z
   .object({
     name: z.string().trim().min(2).max(120),
     phone: phoneSchema,
-    email: optionalEmailSchema,
+    email: emailSchema,
     address: z
       .object({
         line1: z.string().trim().min(5).max(200),

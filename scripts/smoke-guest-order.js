@@ -30,6 +30,7 @@ try {
     {
       name: 'Leafy Checkout Test',
       phone: '+92 300 0000000',
+      email: 'checkout-smoke@leafy.test',
       address: {
         line1: 'Smoke Test Address',
         city: 'Lahore',

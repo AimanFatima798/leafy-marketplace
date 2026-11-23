@@ -40,7 +40,8 @@ describe('frontend output encoding', () => {
     ]);
     expect(pages).toContain('Cash on Delivery');
     expect(pages).toContain('Pay when your order arrives.');
-    expect(pages).toContain('Email Address (Optional)');
+    expect(pages).toMatch(/Email Address<input[^>]*name="email"[^>]*required/);
+    expect(pages).not.toContain('Email Address (Optional)');
     expect(pages).toContain('checkout-heading');
     expect(pages).not.toMatch(/Credit\/Debit Card|value=["']card["']|paymentMethod/i);
     expect(app).toContain('[/^\\/checkout$/');
