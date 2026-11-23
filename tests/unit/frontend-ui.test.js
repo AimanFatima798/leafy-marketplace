@@ -31,15 +31,42 @@ describe('frontend output encoding', () => {
     expect(markup).toContain('&lt;script&gt;');
   });
 
-  it('offers only cash on delivery at checkout', async () => {
-    const source = await fs.readFile(
-      new URL('../../public/js/pages/customer.pages.js', import.meta.url),
-      'utf8',
+  it('provides public COD and explicitly test-only card checkout without card fields', async () => {
+    const [pages, app] = await Promise.all([
+      fs.readFile(new URL('../../public/js/pages/shopping.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
+    ]);
+    expect(pages).toContain('Cash on Delivery');
+    expect(pages).toContain('Credit/Debit Card');
+    expect(pages).toContain('value="cod"');
+    expect(pages).toContain('value="card"');
+    expect(pages).toContain('No real card details or money are used');
+    expect(pages).not.toMatch(/name=["'](?:cardholder|cardNumber|expiry|cvv)["']/i);
+    expect(app).toContain('[/^\\/checkout$/');
+    expect(app).toContain('[/^\\/track-order$/');
+  });
+
+  it('keeps guest shopping data minimal and removes shopping from customer navigation', async () => {
+    const [storage, customerPages, migration] = await Promise.all([
+      fs.readFile(new URL('../../public/js/shopping.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/pages/customer.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(
+        new URL('../../database/migrations/004_guest_commerce.sql', import.meta.url),
+        'utf8',
+      ),
+    ]);
+    const navigation = customerPages.slice(
+      customerPages.indexOf('const navigation'),
+      customerPages.indexOf('function layout'),
     );
-    expect(source).toContain('Cash on Delivery');
-    expect(source).toContain('name="paymentMethod" value="cod"');
-    expect(source).not.toMatch(/Demo Payment|Credit\/Debit Card|PayFast|value="card"/i);
-    expect(source).not.toMatch(/Cardholder Name|Card Number|Expiry Date|CVV/i);
+    expect(navigation).toContain('Delivered orders');
+    expect(navigation).not.toMatch(/Wishlist|Cart|Checkout|Shop/);
+    expect(customerPages).toContain('Continue shopping');
+    expect(storage).toContain('{ plantId, quantity }');
+    expect(storage).not.toMatch(/localStorage[^\n]*(price|stock|email|phone)/i);
+    expect(migration).toContain('tracking_token_hash BINARY(32)');
+    expect(migration).toContain('idempotency_key CHAR(36)');
+    expect(migration).not.toMatch(/card.?number|\bcvv\b/i);
   });
 
   it('keeps the homepage hero spacious and balanced across breakpoints', async () => {

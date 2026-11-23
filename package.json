@@ -24,6 +24,7 @@
     "db:provision-user": "node scripts/provision-database-user.js",
     "db:seed": "node scripts/seed.js",
     "db:verify-images": "node scripts/verify-plant-image-lifecycle.js",
+    "smoke:guest-order": "node scripts/smoke-guest-order.js",
     "admin:provision": "node scripts/provision-admin.js",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",

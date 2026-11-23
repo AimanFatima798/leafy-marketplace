@@ -23,13 +23,22 @@ const orientationViewports = [
 ];
 
 const routeGroups = {
-  public: ['/', '/shop', '/about', '/contact', '/login', '/register'],
+  public: [
+    '/',
+    '/shop',
+    '/wishlist',
+    '/cart',
+    '/checkout',
+    '/track-order',
+    '/about',
+    '/contact',
+    '/login',
+    '/register',
+  ],
   customer: [
     '/customer',
     '/customer/orders',
-    '/customer/wishlist',
-    '/customer/cart',
-    '/customer/checkout',
+    '/customer/orders/delivered',
     '/customer/garden',
     '/customer/reminders',
     '/customer/profile',
@@ -487,6 +496,15 @@ async function main() {
     .split(',')
     .map((name) => name.trim())
     .filter(Boolean);
+  const requestedRoutes = (process.env.RESPONSIVE_AUDIT_ROUTES ?? '')
+    .split(',')
+    .map((route) => route.trim())
+    .filter(Boolean);
+  if (requestedRoutes.length) {
+    for (const [role, routes] of Object.entries(routeGroups)) {
+      routeGroups[role] = routes.filter((route) => requestedRoutes.includes(route));
+    }
+  }
   if (!['http:', 'https:'].includes(baseUrl.protocol))
     throw new Error('Invalid audit URL protocol.');
   const browserPath = await firstExistingPath(browserCandidates());
@@ -534,7 +552,8 @@ async function main() {
       client.send('Runtime.enable'),
       client.send('Network.enable'),
     ]);
-    if (!homepageOnly) await addDiscoveredRoutes(client, baseUrl.origin, report);
+    if (!homepageOnly && !requestedRoutes.length)
+      await addDiscoveredRoutes(client, baseUrl.origin, report);
 
     for (const viewport of allViewports) {
       for (const route of homepageOnly ? ['/'] : routeGroups.public) {
@@ -553,6 +572,7 @@ async function main() {
 
     for (const [role, routes] of homepageOnly ? [] : Object.entries(routeGroups)) {
       if (role === 'public') continue;
+      if (!routes.length) continue;
       const credentials = roleCredentials[role];
       const dashboardPath = role === 'nursery_owner' ? '/nursery' : `/${role}`;
       if (!credentials?.email || !credentials?.password) {

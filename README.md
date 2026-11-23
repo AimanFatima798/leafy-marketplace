@@ -135,11 +135,13 @@ tests/integration/        Express API and middleware boundary tests
 - Admin provisioning is CLI-only. Sensitive admin actions create audit records.
 - Public UI values are encoded before HTML insertion and image URLs are protocol-restricted.
 
-## Checkout payments
+## Public shopping and checkout
 
-Checkout supports Cash on Delivery only. New orders are saved with `payment_method = 'cod'` and `payment_status = 'pending'`. The API rejects every other payment method before creating an order.
+Home, Shop, plant details, Wishlist, Cart, Checkout, order confirmation and guest tracking are public. Guest carts and wishlists persist in `localStorage` with plant IDs and quantities only; prices, availability and totals always come from the server. A signed-in customer's guest selections are merged into their database-backed cart and wishlist using server-side stock and ownership checks.
 
-Older online-payment rows and the `payment_transactions` table remain in the database only as historical audit records. They are not offered for new checkout and must not be deleted or rewritten during deployment.
+Guest checkout stores contact details separately from account records, creates inventory and order records in one transaction, and adds PKR 250 delivery once per order. The browser generates an idempotency key and a private tracking token; MySQL stores only the token's SHA-256 hash. Guests need both the order number and token to track or claim an order, so email matching alone cannot expose or attach an order.
+
+Cash on Delivery creates a pending payment. A university-project card simulation is available only when `SIMULATED_CARD_PAYMENTS_ENABLED=true` outside production. It is explicitly labelled, never asks for card data, and is excluded from completed-sales reporting. Production always disables simulation; the interface explains that Cash on Delivery must be used. Historical gateway transactions remain untouched.
 
 ## Order lifecycle
 
@@ -159,7 +161,7 @@ The included seed images remain optimized local WebP assets. Nursery uploads use
 
 ## Testing
 
-Unit tests cover money arithmetic, stock-related errors, order transitions, reminder recurrence, password rules, environment validation, COD-only checkout and browser output encoding. Integration tests cover security headers, CSRF, authentication, role boundaries, seller approval, catalogue validation, checkout input, garden ownership and notifications.
+Unit tests cover money arithmetic, stock-related errors, order transitions, reminder recurrence, password rules, environment validation, guest checkout security and browser output encoding. Integration tests cover security headers, CSRF, authentication, role boundaries, seller approval, catalogue validation, authenticated and guest checkout input, garden ownership and notifications.
 
 For real-database verification, point `TEST_DATABASE_URL` at the isolated `leafy_test` database. Never run destructive test setup against a development or production database.
 

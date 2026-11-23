@@ -45,7 +45,10 @@ function context(identity) {
     checkout: vi
       .fn()
       .mockResolvedValue({ id: '10', orderNumber: 'LFY-TEST', totalAmount: '500.00' }),
-    listOrders: vi.fn(),
+    listOrders: vi.fn().mockResolvedValue({
+      items: [],
+      meta: { page: 1, pageSize: 20, total: 0, totalPages: 0 },
+    }),
     order: vi.fn(),
     cancelOrder: vi.fn().mockResolvedValue({ id: '10', status: 'cancelled' }),
     listNurseryOrderItems: vi.fn(),
@@ -174,44 +177,41 @@ describe('commerce routes', () => {
     expect(commerceService.checkout).not.toHaveBeenCalled();
   });
 
-  it.each(['demo', '', 'cash'])(
-    'rejects unsupported payment value %s',
-    async (paymentMethod) => {
-      const { app, commerceService } = context({
-        id: 4,
-        name: 'Customer',
-        email: 'customer@example.com',
-        role: 'customer',
-        status: 'active',
-      });
-      const agent = request.agent(app);
-      const csrfToken = await signIn(agent);
-      const delivery = {
-        name: 'Ayesha Khan',
-        phone: '+92 300 1234567',
-        address: {
-          line1: 'House 12, Green Street',
-          city: 'Lahore',
-          region: 'Punjab',
-          postalCode: '54000',
-        },
-      };
-      const response = await agent
-        .post('/api/v1/orders')
-        .set('Origin', environment.APP_ORIGIN)
-        .set('X-CSRF-Token', csrfToken)
-        .send({ ...delivery, paymentMethod });
+  it.each(['demo', '', 'cash'])('rejects unsupported payment value %s', async (paymentMethod) => {
+    const { app, commerceService } = context({
+      id: 4,
+      name: 'Customer',
+      email: 'customer@example.com',
+      role: 'customer',
+      status: 'active',
+    });
+    const agent = request.agent(app);
+    const csrfToken = await signIn(agent);
+    const delivery = {
+      name: 'Ayesha Khan',
+      phone: '+92 300 1234567',
+      address: {
+        line1: 'House 12, Green Street',
+        city: 'Lahore',
+        region: 'Punjab',
+        postalCode: '54000',
+      },
+    };
+    const response = await agent
+      .post('/api/v1/orders')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ ...delivery, paymentMethod });
 
-      expect(response.status).toBe(422);
-      expect(response.body.error.details).toContainEqual(
-        expect.objectContaining({
-          field: 'paymentMethod',
-          message: expect.any(String),
-        }),
-      );
-      expect(commerceService.checkout).not.toHaveBeenCalled();
-    },
-  );
+    expect(response.status).toBe(422);
+    expect(response.body.error.details).toContainEqual(
+      expect.objectContaining({
+        field: 'paymentMethod',
+        message: expect.any(String),
+      }),
+    );
+    expect(commerceService.checkout).not.toHaveBeenCalled();
+  });
 
   it('allows guest checkout without a session and ignores client prices', async () => {
     const { app, commerceService } = context(null);
@@ -296,6 +296,27 @@ describe('commerce routes', () => {
       deliveryAmount: '250.00',
       currency: 'PKR',
     });
+  });
+
+  it('passes the delivered order-history filter to the scoped customer service', async () => {
+    const { app, commerceService } = context({
+      id: 4,
+      name: 'Customer',
+      email: 'customer@example.com',
+      role: 'customer',
+      status: 'active',
+    });
+    const agent = request.agent(app);
+    await signIn(agent);
+
+    const response = await agent.get('/api/v1/orders?status=delivered&pageSize=20');
+
+    expect(response.status).toBe(200);
+    expect(commerceService.listOrders).toHaveBeenCalledWith(
+      '4',
+      expect.objectContaining({ pageSize: 20 }),
+      expect.objectContaining({ status: 'delivered' }),
+    );
   });
 
   it('cancels only the signed-in customer order through the scoped service', async () => {
