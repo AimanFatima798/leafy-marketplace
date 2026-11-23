@@ -776,8 +776,19 @@ document.addEventListener('submit', (event) => {
       ? new URLSearchParams(window.location.search)
       : new URLSearchParams();
     for (const [key, value] of new FormData(navigationForm)) {
+      if (key === 'categoryFilter') continue;
       if (value) params.set(key, value);
       else params.delete(key);
+    }
+    if (navigationForm.dataset.shopFilterForm !== undefined) {
+      const categoryFilter = new FormData(navigationForm).get('categoryFilter');
+      params.delete('category');
+      params.delete('plantType');
+      if (typeof categoryFilter === 'string' && categoryFilter.startsWith('type:')) {
+        params.set('plantType', categoryFilter.slice('type:'.length));
+      } else if (typeof categoryFilter === 'string' && categoryFilter.startsWith('category:')) {
+        params.set('category', categoryFilter.slice('category:'.length));
+      }
     }
     navigate(`${url.pathname}?${params}`);
     return;

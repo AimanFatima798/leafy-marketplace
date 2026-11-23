@@ -91,10 +91,19 @@ export function homePage() {
 export async function shopPage(url) {
   const query = url.searchParams;
   try {
-    const plantsResponse = await api(`/plants?${query.toString()}`);
+    const [plantsResponse, categoriesResponse] = await Promise.all([
+      api(`/plants?${query.toString()}`),
+      api('/plants/categories'),
+    ]);
     const plants = plantsResponse.data;
     const meta = plantsResponse.meta;
+    const categories = categoriesResponse.data;
     const priceRange = meta.priceRange;
+    const categoryFilter = query.get('plantType')
+      ? `type:${query.get('plantType')}`
+      : query.get('category')
+        ? `category:${query.get('category')}`
+        : '';
     const defaultMinPrice = query.get('minPrice') ?? priceRange?.min ?? '';
     const defaultMaxPrice = query.get('maxPrice') ?? priceRange?.max ?? '';
     const priceInputAttributes = priceRange
@@ -104,10 +113,10 @@ export async function shopPage(url) {
       title: 'Shop plants',
       html: `<section class="shop-header"><div class="container"><p class="eyebrow">The Leafy collection</p><h1>Find a plant for your space.</h1><p>${meta.total} thoughtfully listed plant${meta.total === 1 ? '' : 's'} from approved nurseries.</p></div></section>
       <section class="container shop-layout">
-        <aside class="filter-panel"><form method="get" action="/shop" data-navigation-form>
+        <aside class="filter-panel"><form method="get" action="/shop" data-navigation-form data-shop-filter-form>
           <h2>Filter plants</h2>
           <label>Search<input id="shop-search" name="search" type="search" maxlength="100" value="${escapeHtml(query.get('search') || '')}" placeholder="Plant name"></label>
-          <label>Category<select name="plantType"><option value="">Indoor & outdoor</option><option value="indoor" ${query.get('plantType') === 'indoor' ? 'selected' : ''}>Indoor</option><option value="outdoor" ${query.get('plantType') === 'outdoor' ? 'selected' : ''}>Outdoor</option></select></label>
+          <label>Category<select name="categoryFilter"><option value="">All categories</option><optgroup label="Plant location"><option value="type:indoor" ${categoryFilter === 'type:indoor' ? 'selected' : ''}>Indoor</option><option value="type:outdoor" ${categoryFilter === 'type:outdoor' ? 'selected' : ''}>Outdoor</option></optgroup><optgroup label="Plant categories">${categories.map((category) => `<option value="category:${escapeHtml(category.slug)}" ${categoryFilter === `category:${category.slug}` ? 'selected' : ''}>${escapeHtml(category.name)}</option>`).join('')}</optgroup></select></label>
           <label>Light<select name="lightLevel"><option value="">Any light</option><option value="low">Low</option><option value="medium">Medium</option><option value="bright_indirect">Bright indirect</option><option value="direct">Direct</option></select></label>
           <div class="price-fields"><label>Min price<input name="minPrice" type="number" ${priceInputAttributes} value="${escapeHtml(defaultMinPrice)}"></label><label>Max price<input name="maxPrice" type="number" ${priceInputAttributes} value="${escapeHtml(defaultMaxPrice)}"></label></div>
           <label class="check-label"><input name="inStock" type="checkbox" value="true" ${query.get('inStock') === 'true' ? 'checked' : ''}> In stock only</label>
