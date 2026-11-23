@@ -141,7 +141,7 @@ Home, Shop, plant details, Wishlist, Cart, Checkout, order confirmation and gues
 
 Guest checkout stores contact details separately from account records, creates inventory and order records in one transaction, and adds PKR 250 delivery once per order. The browser generates an idempotency key and a private tracking token; MySQL stores only the token's SHA-256 hash. Guests need both the order number and token to track or claim an order, so email matching alone cannot expose or attach an order.
 
-Cash on Delivery creates a pending payment. A university-project card simulation is available only when `SIMULATED_CARD_PAYMENTS_ENABLED=true` outside production. It is explicitly labelled, never asks for card data, and is excluded from completed-sales reporting. Production always disables simulation; the interface explains that Cash on Delivery must be used. Historical gateway transactions remain untouched.
+Cash on Delivery is the only payment method for new orders and always starts with a `pending` payment status. The server assigns `payment_method = 'cod'`; clients cannot select or override it. Historical gateway and simulated-payment records remain untouched for audit and order-history purposes, but no card flow is exposed or processed for new checkout.
 
 ## Order lifecycle
 

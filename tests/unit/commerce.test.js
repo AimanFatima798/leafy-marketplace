@@ -105,48 +105,19 @@ describe('commerce service', () => {
     };
     const result = await createCommerceService(repository).checkout('4', delivery);
 
-    expect(repository.checkout).toHaveBeenCalledWith('4', delivery, {
-      simulatedCardPayment: false,
-    });
+    expect(repository.checkout).toHaveBeenCalledWith('4', delivery);
     expect(result.paymentMethod).toBe('cod');
     expect(result.paymentStatus).toBe('pending');
   });
 
-  it.each(['card', 'demo', '', undefined])(
-    'rejects unsupported payment method %s before creating an order',
-    async (paymentMethod) => {
-      const repository = { checkout: vi.fn() };
+  it('exposes COD as the only server-owned checkout method', () => {
+    const service = createCommerceService({});
 
-      await expect(
-        createCommerceService(repository).checkout('4', { paymentMethod }),
-      ).rejects.toMatchObject({ code: 'SIMULATED_CARD_PAYMENT_DISABLED', status: 422 });
-      expect(repository.checkout).not.toHaveBeenCalled();
-    },
-  );
-
-  it('allows the explicit test-only simulated card flow without card details', async () => {
-    const repository = {
-      checkout: vi.fn().mockResolvedValue({
-        id: 10,
-        orderNumber: 'LFY-TEST',
-        subtotalAmount: '500.00',
-        deliveryAmount: '250.00',
-        totalAmount: '750.00',
-        paymentMethod: 'card',
-        paymentStatus: 'paid',
-        simulatedPayment: true,
-      }),
-    };
-    const service = createCommerceService(repository, { simulatedCardPaymentsEnabled: true });
-
-    const result = await service.checkout('4', { paymentMethod: 'card' });
-
-    expect(repository.checkout).toHaveBeenCalledWith(
-      '4',
-      { paymentMethod: 'card' },
-      { simulatedCardPayment: true },
-    );
-    expect(result).toMatchObject({ paymentStatus: 'paid', simulatedPayment: true });
+    expect(service.configuration()).toEqual({
+      deliveryAmount: '250.00',
+      currency: 'PKR',
+      paymentMethod: 'cod',
+    });
   });
 
   it('hashes guest tracking credentials before repository access', async () => {

@@ -22,9 +22,9 @@ function context(identity) {
   };
   const commerceService = {
     configuration: vi.fn().mockReturnValue({
-      simulatedCardPaymentsEnabled: false,
       deliveryAmount: '250.00',
       currency: 'PKR',
+      paymentMethod: 'cod',
     }),
     quote: vi.fn().mockResolvedValue({ items: [], totalAmount: '0.00', currency: 'PKR' }),
     guestCheckout: vi.fn().mockResolvedValue({
@@ -130,13 +130,13 @@ describe('commerce routes', () => {
       .send({
         name: 'Ayesha Khan',
         phone: '+92 300 1234567',
+        email: 'ayesha@example.com',
         address: {
           line1: 'House 12, Green Street',
           city: 'Lahore',
           region: 'Punjab',
           postalCode: '54000',
         },
-        paymentMethod: 'cod',
       });
 
     expect(response.status).toBe(201);
@@ -169,7 +169,6 @@ describe('commerce routes', () => {
           region: 'Punjab',
           postalCode: '54000',
         },
-        paymentMethod: 'cod',
         totalAmount: '0.01',
       });
 
@@ -177,7 +176,36 @@ describe('commerce routes', () => {
     expect(commerceService.checkout).not.toHaveBeenCalled();
   });
 
-  it.each(['demo', '', 'cash'])('rejects unsupported payment value %s', async (paymentMethod) => {
+  it('rejects an invalid optional email without starting checkout', async () => {
+    const { app, commerceService } = context(null);
+    const agent = request.agent(app);
+    const csrfResponse = await agent.get('/api/v1/auth/csrf');
+    const response = await agent
+      .post('/api/v1/guest/orders')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', csrfResponse.body.data.csrfToken)
+      .send({
+        delivery: {
+          name: 'Guest Customer',
+          phone: '+92 300 1234567',
+          email: 'not-an-email',
+          address: {
+            line1: 'House 12, Green Street',
+            city: 'Lahore',
+            region: 'Punjab',
+            postalCode: '54000',
+          },
+        },
+        items: [{ plantId: '2', quantity: 1 }],
+        idempotencyKey: '123e4567-e89b-42d3-a456-426614174000',
+        trackingToken: 'a'.repeat(43),
+      });
+
+    expect(response.status).toBe(422);
+    expect(commerceService.guestCheckout).not.toHaveBeenCalled();
+  });
+
+  it.each(['cod', 'card', 'demo'])('rejects client payment override %s', async (paymentMethod) => {
     const { app, commerceService } = context({
       id: 4,
       name: 'Customer',
@@ -206,14 +234,14 @@ describe('commerce routes', () => {
     expect(response.status).toBe(422);
     expect(response.body.error.details).toContainEqual(
       expect.objectContaining({
-        field: 'paymentMethod',
-        message: expect.any(String),
+        field: '',
+        message: expect.stringContaining('paymentMethod'),
       }),
     );
     expect(commerceService.checkout).not.toHaveBeenCalled();
   });
 
-  it('allows guest checkout without a session and ignores client prices', async () => {
+  it('allows guest checkout without a session and rejects client prices', async () => {
     const { app, commerceService } = context(null);
     const agent = request.agent(app);
     const csrfResponse = await agent.get('/api/v1/auth/csrf');
@@ -232,7 +260,6 @@ describe('commerce routes', () => {
             region: 'Punjab',
             postalCode: '54000',
           },
-          paymentMethod: 'cod',
         },
         items: [{ plantId: '2', quantity: 1, price: '0.01' }],
         idempotencyKey: '123e4567-e89b-42d3-a456-426614174000',
@@ -257,7 +284,6 @@ describe('commerce routes', () => {
           region: 'Punjab',
           postalCode: '54000',
         },
-        paymentMethod: 'cod',
       },
       items: [{ plantId: '2', quantity: 1 }],
       idempotencyKey: '123e4567-e89b-42d3-a456-426614174000',
@@ -271,7 +297,7 @@ describe('commerce routes', () => {
 
     expect(response.status).toBe(201);
     expect(commerceService.guestCheckout).toHaveBeenCalledWith(
-      body.delivery,
+      expect.objectContaining({ ...body.delivery, paymentMethod: 'cod' }),
       body.items,
       expect.objectContaining({ idempotencyKey: body.idempotencyKey }),
     );
@@ -292,9 +318,9 @@ describe('commerce routes', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.data).toEqual({
-      simulatedCardPaymentsEnabled: false,
       deliveryAmount: '250.00',
       currency: 'PKR',
+      paymentMethod: 'cod',
     });
   });
 

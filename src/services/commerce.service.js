@@ -101,25 +101,14 @@ function orderResult(result) {
     totalAmount: result.totalAmount,
     paymentMethod: result.paymentMethod,
     paymentStatus: result.paymentStatus,
-    simulatedPayment: Boolean(result.simulatedPayment),
     duplicate: Boolean(result.duplicate),
   };
 }
 
-export function createCommerceService(repository, { simulatedCardPaymentsEnabled = false } = {}) {
-  function simulatedPayment(paymentMethod) {
-    if (paymentMethod === 'cod') return false;
-    if (paymentMethod === 'card' && simulatedCardPaymentsEnabled) return true;
-    throw new ApplicationError({
-      code: 'SIMULATED_CARD_PAYMENT_DISABLED',
-      message: 'Simulated card payments are not enabled. Choose Cash on Delivery.',
-      status: 422,
-    });
-  }
-
+export function createCommerceService(repository) {
   return {
     configuration() {
-      return { simulatedCardPaymentsEnabled, deliveryAmount: DELIVERY_AMOUNT, currency: 'PKR' };
+      return { deliveryAmount: DELIVERY_AMOUNT, currency: 'PKR', paymentMethod: 'cod' };
     },
     async quote(requestedItems) {
       const items = await repository.quoteItems(requestedItems);
@@ -171,22 +160,15 @@ export function createCommerceService(repository, { simulatedCardPaymentsEnabled
       return { id: String(itemId), removed: true };
     },
     async checkout(userId, delivery) {
-      const result = await repository.checkout(userId, delivery, {
-        simulatedCardPayment: simulatedPayment(delivery.paymentMethod),
-      });
+      const result = await repository.checkout(userId, delivery);
       if (result.error) checkoutError(result);
       return orderResult(result);
     },
     async guestCheckout(delivery, requestedItems, access) {
-      const result = await repository.guestCheckout(
-        delivery,
-        requestedItems,
-        {
-          idempotencyKey: access.idempotencyKey,
-          trackingTokenHash: hashToken(access.trackingToken),
-        },
-        { simulatedCardPayment: simulatedPayment(delivery.paymentMethod) },
-      );
+      const result = await repository.guestCheckout(delivery, requestedItems, {
+        idempotencyKey: access.idempotencyKey,
+        trackingTokenHash: hashToken(access.trackingToken),
+      });
       if (result.error) checkoutError(result);
       return orderResult(result);
     },
@@ -266,6 +248,9 @@ export function createCommerceService(repository, { simulatedCardPaymentsEnabled
         items: order.items.map((item) => ({
           ...identifiers(item),
           unit_price_snapshot: String(item.unit_price_snapshot),
+          subtotal_amount: String(item.subtotal_amount),
+          delivery_amount: String(item.delivery_amount),
+          total_amount: String(item.total_amount),
           quantity: Number(item.quantity),
         })),
         history: order.history.map(identifiers),

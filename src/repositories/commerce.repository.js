@@ -46,10 +46,7 @@ async function loadRequestedItems(connection, requestedItems, { lock = false } =
   }));
 }
 
-async function createOrderFromItems(
-  connection,
-  { userId, items, delivery, guestAccess, simulatedCardPayment },
-) {
+async function createOrderFromItems(connection, { userId, items, delivery, guestAccess }) {
   let subtotalMinorUnits = 0n;
   for (const item of items) {
     if (!item.plant_id || item.status !== 'active' || item.nursery_status !== 'approved') {
@@ -69,8 +66,8 @@ async function createOrderFromItems(
   const deliveryAmount = minorUnitsToDecimal(DELIVERY_MINOR_UNITS);
   const total = minorUnitsToDecimal(subtotalMinorUnits + DELIVERY_MINOR_UNITS);
   const number = orderNumber();
-  const paymentMethod = delivery.paymentMethod;
-  const paymentStatus = simulatedCardPayment ? 'paid' : 'pending';
+  const paymentMethod = 'cod';
+  const paymentStatus = 'pending';
   const [orderResult] = await connection.execute(
     `INSERT INTO orders
        (user_id, order_number, delivery_name, phone, address_snapshot,
@@ -144,16 +141,6 @@ async function createOrderFromItems(
     );
   }
 
-  if (simulatedCardPayment) {
-    await connection.execute(
-      `INSERT INTO payment_transactions
-         (order_id, provider, basket_id, amount, currency, status,
-          gateway_transaction_reference, gateway_response_code, verified_at)
-       VALUES (?, 'simulation', ?, ?, 'PKR', 'paid', ?, 'SIMULATED', CURRENT_TIMESTAMP(3))`,
-      [orderResult.insertId, number, total, `SIM-${createOpaqueToken(12)}`],
-    );
-  }
-
   return {
     id: orderResult.insertId,
     orderNumber: number,
@@ -162,7 +149,6 @@ async function createOrderFromItems(
     totalAmount: total,
     paymentMethod,
     paymentStatus,
-    simulatedPayment: simulatedCardPayment,
   };
 }
 
@@ -323,7 +309,7 @@ export function createCommerceRepository(database) {
       return (await loadRequestedItems(database, requestedItems)).filter((item) => item.plant_id);
     },
 
-    async checkout(userId, delivery, { simulatedCardPayment = false } = {}) {
+    async checkout(userId, delivery) {
       const connection = await database.getConnection();
       try {
         await connection.beginTransaction();
@@ -344,7 +330,6 @@ export function createCommerceRepository(database) {
           userId,
           items,
           delivery,
-          simulatedCardPayment,
         });
         if (result.error) {
           await connection.rollback();
@@ -366,7 +351,7 @@ export function createCommerceRepository(database) {
       }
     },
 
-    async guestCheckout(delivery, requestedItems, guestAccess, options = {}) {
+    async guestCheckout(delivery, requestedItems, guestAccess) {
       const connection = await database.getConnection();
       try {
         await connection.beginTransaction();
@@ -403,7 +388,6 @@ export function createCommerceRepository(database) {
           items,
           delivery,
           guestAccess,
-          simulatedCardPayment: options.simulatedCardPayment,
         });
         if (result.error) {
           await connection.rollback();
@@ -745,7 +729,8 @@ export function createCommerceRepository(database) {
       const [items] = await database.execute(
         `SELECT oi.id, oi.order_id, oi.product_name_snapshot, oi.unit_price_snapshot,
                 oi.quantity, oi.status, oi.created_at, o.order_number,
-                o.delivery_name, o.phone, o.address_snapshot
+                o.delivery_name, o.phone, o.address_snapshot,
+                o.subtotal_amount, o.delivery_amount, o.total_amount, o.currency
          FROM order_items oi
          INNER JOIN orders o ON o.id = oi.order_id
          WHERE oi.nursery_id = ?

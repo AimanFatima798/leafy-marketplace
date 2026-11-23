@@ -36,7 +36,6 @@ try {
         region: 'Punjab',
         postalCode: '54000',
       },
-      paymentMethod: 'cod',
     },
     [{ plantId: String(plant.id), quantity: 1 }],
     { idempotencyKey: randomUUID(), trackingToken },

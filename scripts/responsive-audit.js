@@ -305,6 +305,19 @@ const layoutAuditExpression = `(() => {
 
     return { noOverlap, verticalWithSpacing };
   })() : null;
+  const checkoutHeading = document.querySelector('.checkout-heading');
+  const checkoutForm = document.querySelector('.checkout-form');
+  const checkoutLayout = checkoutHeading && checkoutForm ? (() => {
+    const headingBounds = checkoutHeading.getBoundingClientRect();
+    const formBounds = checkoutForm.getBoundingClientRect();
+    const gap = Math.round(formBounds.top - headingBounds.bottom);
+    return {
+      headingFormGap: gap,
+      spacingPassed: gap >= 19 && gap <= 33,
+      hasPaymentRadio: Boolean(checkoutForm.querySelector('input[type="radio"]')),
+      hasCodCard: Boolean(checkoutForm.querySelector('.cod-payment-card')),
+    };
+  })() : null;
   const bodyOverflow = getComputedStyle(document.body).overflowX;
   const rootOverflow = getComputedStyle(document.documentElement).overflowX;
   return {
@@ -317,6 +330,7 @@ const layoutAuditExpression = `(() => {
     brokenImageCount: brokenImages.length,
     tableContainers,
     heroSearchLayout,
+    checkoutLayout,
     dashboardMenuVisible: menuToggle ? getComputedStyle(menuToggle).display !== 'none' : null,
     errorMessage: document.querySelector('.alert-danger')?.textContent.trim() || null,
   };
@@ -441,6 +455,9 @@ async function auditRoute(client, baseUrl, route, viewport, screenshotDirectory,
     result.tableContainers.some((table) => !table.withinViewport || !table.scrollable) ||
     result.heroSearchLayout?.noOverlap === false ||
     result.heroSearchLayout?.verticalWithSpacing === false ||
+    result.checkoutLayout?.spacingPassed === false ||
+    result.checkoutLayout?.hasPaymentRadio === true ||
+    result.checkoutLayout?.hasCodCard === false ||
     result.dashboardMenuInteraction?.passed === false ||
     result.navbarInteraction?.passed === false;
   if (takeScreenshot || hasIssue) {
@@ -462,6 +479,22 @@ async function addDiscoveredRoutes(client, baseUrl, report) {
   const plantRoute = await discoverRoute(client, 'a.plant-card-image');
   if (plantRoute) routeGroups.public.push(plantRoute);
   else report.untested.push({ route: '/plants/:slug', reason: 'No product route was available.' });
+}
+
+async function seedGuestCart(client, baseUrl, report) {
+  await navigate(client, `${baseUrl}/shop`);
+  const plantId = await evaluate(
+    client,
+    `document.querySelector('[data-action="cart"][data-plant-id]:not([disabled])')?.dataset.plantId || null`,
+  );
+  if (!plantId) {
+    report.untested.push({ route: '/checkout', reason: 'No in-stock plant was available.' });
+    return;
+  }
+  await evaluate(
+    client,
+    `localStorage.setItem('leafy.guestCart.v1', JSON.stringify([{ plantId: ${JSON.stringify(plantId)}, quantity: 1 }])); true`,
+  );
 }
 
 async function addRoleRoutes(client, baseUrl, role, routes, report) {
@@ -492,6 +525,7 @@ async function main() {
   const homepageOnly = process.env.RESPONSIVE_AUDIT_HOME_ONLY === 'true';
   const primaryViewportsOnly = process.env.RESPONSIVE_AUDIT_PRIMARY_VIEWPORTS_ONLY === 'true';
   const takeScreenshots = process.env.RESPONSIVE_AUDIT_SCREENSHOTS !== 'false';
+  const seedCheckout = process.env.RESPONSIVE_AUDIT_SEED_GUEST_CART === 'true';
   const requestedViewportNames = (process.env.RESPONSIVE_AUDIT_VIEWPORTS ?? '')
     .split(',')
     .map((name) => name.trim())
@@ -554,6 +588,7 @@ async function main() {
     ]);
     if (!homepageOnly && !requestedRoutes.length)
       await addDiscoveredRoutes(client, baseUrl.origin, report);
+    if (!homepageOnly && seedCheckout) await seedGuestCart(client, baseUrl.origin, report);
 
     for (const viewport of allViewports) {
       for (const route of homepageOnly ? ['/'] : routeGroups.public) {
@@ -625,6 +660,9 @@ async function main() {
         result.tableContainers.some((table) => !table.withinViewport || !table.scrollable) ||
         result.heroSearchLayout?.noOverlap === false ||
         result.heroSearchLayout?.verticalWithSpacing === false ||
+        result.checkoutLayout?.spacingPassed === false ||
+        result.checkoutLayout?.hasPaymentRadio === true ||
+        result.checkoutLayout?.hasCodCard === false ||
         result.dashboardMenuInteraction?.passed === false ||
         result.navbarInteraction?.passed === false,
     );

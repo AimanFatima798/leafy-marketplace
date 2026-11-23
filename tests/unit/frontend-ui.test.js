@@ -31,19 +31,27 @@ describe('frontend output encoding', () => {
     expect(markup).toContain('&lt;script&gt;');
   });
 
-  it('provides public COD and explicitly test-only card checkout without card fields', async () => {
-    const [pages, app] = await Promise.all([
+  it('provides a compact public COD-only checkout without payment controls', async () => {
+    const [pages, app, styles, routes] = await Promise.all([
       fs.readFile(new URL('../../public/js/pages/shopping.pages.js', import.meta.url), 'utf8'),
       fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/css/styles.css', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../src/routes/commerce.routes.js', import.meta.url), 'utf8'),
     ]);
     expect(pages).toContain('Cash on Delivery');
-    expect(pages).toContain('Credit/Debit Card');
-    expect(pages).toContain('value="cod"');
-    expect(pages).toContain('value="card"');
-    expect(pages).toContain('No real card details or money are used');
-    expect(pages).not.toMatch(/name=["'](?:cardholder|cardNumber|expiry|cvv)["']/i);
+    expect(pages).toContain('Pay when your order arrives.');
+    expect(pages).toContain('Email Address (Optional)');
+    expect(pages).toContain('checkout-heading');
+    expect(pages).not.toMatch(/Credit\/Debit Card|value=["']card["']|paymentMethod/i);
     expect(app).toContain('[/^\\/checkout$/');
     expect(app).toContain('[/^\\/track-order$/');
+    expect(app).not.toContain('values.paymentMethod');
+    expect(pages).not.toMatch(/page-hero[^>]*>[\s\S]{0,200}Delivery details/);
+    expect(styles).toMatch(
+      /\.checkout-heading\s*{[^}]*margin-bottom:\s*clamp\(1\.25rem,[^;]*2rem\)/s,
+    );
+    expect(routes).toContain("paymentMethod: 'cod'");
+    expect(routes).not.toMatch(/z\.enum\(\[['"]cod['"],\s*['"]card['"]\]\)/);
   });
 
   it('keeps guest shopping data minimal and removes shopping from customer navigation', async () => {

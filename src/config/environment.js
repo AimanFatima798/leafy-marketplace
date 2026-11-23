@@ -42,10 +42,6 @@ const environmentSchema = z
     SMTP_PASSWORD: optionalText,
     SMTP_FROM: optionalText,
     BLOB_READ_WRITE_TOKEN: optionalText,
-    SIMULATED_CARD_PAYMENTS_ENABLED: z
-      .enum(['true', 'false'])
-      .default('false')
-      .transform((value) => value === 'true'),
   })
   .superRefine((environment, context) => {
     if (environment.NODE_ENV === 'production' && !environment.DATABASE_TLS) {

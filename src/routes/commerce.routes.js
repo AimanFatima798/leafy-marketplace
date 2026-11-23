@@ -48,7 +48,6 @@ const deliverySchema = z
         postalCode: z.string().trim().min(3).max(20),
       })
       .strict(),
-    paymentMethod: z.enum(['cod', 'card']),
   })
   .strict();
 const trackingSchema = z
@@ -93,7 +92,7 @@ export function createCommerceRouter({ service }) {
         .parse(request.body);
       sendSuccess(
         response,
-        await service.guestCheckout(input.delivery, input.items, {
+        await service.guestCheckout({ ...input.delivery, paymentMethod: 'cod' }, input.items, {
           idempotencyKey: input.idempotencyKey,
           trackingToken: input.trackingToken,
         }),
@@ -198,7 +197,11 @@ export function createCommerceRouter({ service }) {
     customerOnly,
     asyncHandler(async (request, response) => {
       const input = deliverySchema.parse(request.body);
-      sendSuccess(response, await service.checkout(request.identity.id, input), 201);
+      sendSuccess(
+        response,
+        await service.checkout(request.identity.id, { ...input, paymentMethod: 'cod' }),
+        201,
+      );
     }),
   );
   router.post(

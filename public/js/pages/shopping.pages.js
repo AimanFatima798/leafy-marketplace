@@ -125,9 +125,8 @@ export async function publicCartPage(user) {
 }
 
 export async function publicCheckoutPage(user) {
-  const [cart, configuration, profileResponse] = await Promise.all([
+  const [cart, profileResponse] = await Promise.all([
     loadShoppingCart(user),
-    api('/shopping/config'),
     isCustomer(user) ? api('/profile') : Promise.resolve({ data: {} }),
   ]);
   if (!cart.items.length) {
@@ -142,23 +141,18 @@ export async function publicCheckoutPage(user) {
   }
   const profile = profileResponse.data;
   const address = profile.address ?? {};
-  const simulationEnabled = configuration.data.simulatedCardPaymentsEnabled;
   return {
     title: 'Checkout',
-    html: `<section class="page-hero container shopping-page-heading"><p class="eyebrow">Secure checkout</p><h1>Delivery details.</h1><p>No account is required. Your totals are recalculated on the server.</p></section>
-      <section class="container section checkout-layout"><form class="shopping-surface surface-form checkout-form" data-form="public-checkout"><h2>Contact and delivery</h2>
+    html: `<section class="container checkout-page"><header class="checkout-heading"><p class="eyebrow">Secure checkout</p><h1>Delivery details.</h1><p>No account is required. Your totals are recalculated on the server.</p></header>
+      <div class="checkout-layout"><form class="shopping-surface surface-form checkout-form" data-form="public-checkout"><h2>Contact and delivery</h2>
         <div class="form-grid"><label>Full name<input name="name" autocomplete="name" required minlength="2" maxlength="120" value="${escapeHtml(profile.name || '')}"></label><label>Phone number<input name="phone" type="tel" autocomplete="tel" required maxlength="32" value="${escapeHtml(profile.phone || '')}"></label></div>
-        <label>Email address <small>optional</small><input name="email" type="email" autocomplete="email" maxlength="254" value="${escapeHtml(profile.email || '')}"></label>
+        <label>Email Address (Optional)<input name="email" type="email" autocomplete="email" maxlength="254" value="${escapeHtml(profile.email || '')}"></label>
         <label>Delivery address<input name="line1" autocomplete="address-line1" required minlength="5" maxlength="200" value="${escapeHtml(address.line1 || '')}"></label>
         <label>Address line 2 <small>optional</small><input name="line2" autocomplete="address-line2" maxlength="200" value="${escapeHtml(address.line2 || '')}"></label>
         <div class="form-grid"><label>City<input name="city" autocomplete="address-level2" required minlength="2" maxlength="100" value="${escapeHtml(address.city || '')}"></label><label>Province<input name="region" autocomplete="address-level1" required minlength="2" maxlength="100" value="${escapeHtml(address.region || '')}"></label><label>Postal code<input name="postalCode" autocomplete="postal-code" required minlength="3" maxlength="20" value="${escapeHtml(address.postalCode || '')}"></label></div>
-        <fieldset class="payment-options"><legend>Payment method</legend>
-          <label class="payment-choice"><input type="radio" name="paymentMethod" value="cod" checked><span><strong>Cash on Delivery</strong><small>Pay when your order arrives.</small></span></label>
-          <label class="payment-choice ${simulationEnabled ? '' : 'payment-choice-disabled'}"><input type="radio" name="paymentMethod" value="card" ${simulationEnabled ? '' : 'disabled'}><span><strong>Credit/Debit Card — Simulation</strong><small>${simulationEnabled ? 'University-project test flow. No real card details or money are used.' : 'Test-only card simulation is not enabled in this environment.'}</small></span></label>
-        </fieldset>
-        <div class="alert alert-info simulation-notice" hidden data-simulation-notice>No card number, expiry date or CVV will be requested. This is a clearly labelled test payment.</div>
+        <section class="cod-payment-card" aria-labelledby="payment-heading"><h2 id="payment-heading">Cash on Delivery</h2><p>Pay when your order arrives.</p></section>
         <div class="form-feedback" aria-live="polite"></div><button class="btn btn-primary btn-lg" type="submit">Place order</button>
-      </form><aside class="order-summary"><h2>Your order</h2>${cart.items.map((item) => `<div><span>${escapeHtml(item.name)} × ${item.quantity}</span><strong>${formatMoney(Number(item.price) * item.quantity, item.currency)}</strong></div>`).join('')}${totalsMarkup(cart)}</aside></section>`,
+      </form><aside class="order-summary"><h2>Your order</h2>${cart.items.map((item) => `<div><span>${escapeHtml(item.name)} × ${item.quantity}</span><strong>${formatMoney(Number(item.price) * item.quantity, item.currency)}</strong></div>`).join('')}${totalsMarkup(cart)}</aside></div></section>`,
   };
 }
 
@@ -179,12 +173,16 @@ export function orderConfirmationPage() {
       )}</section>`,
     };
   }
+  const deliveryAmount = confirmation.deliveryAmount ?? '250.00';
+  const subtotalAmount =
+    confirmation.subtotalAmount ??
+    Math.max(0, Number(confirmation.totalAmount) - Number(deliveryAmount)).toFixed(2);
   const guestAccess = confirmation.trackingToken
     ? `<div class="tracking-token-card"><p>Save this private tracking token. It is required to view or claim this guest order later.</p><code>${escapeHtml(confirmation.trackingToken)}</code></div><a class="btn btn-outline-dark" href="/track-order" data-link>Track guest order</a>`
     : `<a class="btn btn-outline-dark" href="/customer/orders/${escapeHtml(confirmation.id)}" data-link>View in My Orders</a>`;
   return {
     title: 'Order confirmed',
-    html: `<section class="container narrow-page section order-confirmation"><div class="confirmation-mark" aria-hidden="true">✓</div><p class="eyebrow">Order confirmed</p><h1>Thank you. Your plants are reserved.</h1><p>Order <strong>${escapeHtml(confirmation.orderNumber)}</strong> has been placed.</p><dl><div><dt>Payment</dt><dd>${escapeHtml(confirmation.paymentMethod === 'card' ? 'Simulated card payment' : 'Cash on Delivery')}</dd></div><div><dt>Total</dt><dd>${formatMoney(confirmation.totalAmount, 'PKR')}</dd></div></dl>${guestAccess}<a class="btn btn-link" href="/shop" data-link>Continue shopping</a></section>`,
+    html: `<section class="container narrow-page section order-confirmation"><div class="confirmation-mark" aria-hidden="true">✓</div><p class="eyebrow">Order confirmed</p><h1>Thank you. Your plants are reserved.</h1><p>Order <strong>${escapeHtml(confirmation.orderNumber)}</strong> has been placed.</p><dl><div><dt>Payment</dt><dd>Cash on Delivery</dd></div><div><dt>Products subtotal</dt><dd>${formatMoney(subtotalAmount, 'PKR')}</dd></div><div><dt>Delivery charges</dt><dd>${formatMoney(deliveryAmount, 'PKR')}</dd></div><div><dt>Grand total</dt><dd><strong>${formatMoney(confirmation.totalAmount, 'PKR')}</strong></dd></div></dl>${guestAccess}<a class="btn btn-link" href="/shop" data-link>Continue shopping</a></section>`,
   };
 }
 

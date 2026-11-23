@@ -5,7 +5,6 @@ import {
   escapeHtml,
   formatDate,
   formatMoney,
-  plantCard,
   safeImageUrl,
   statusChip,
 } from '../ui.js';
@@ -55,62 +54,6 @@ function orderRows(orders) {
 function reminderRow(reminder) {
   const due = new Date(reminder.next_due_at) <= new Date();
   return `<article class="reminder-row"><div><span class="reminder-type">${escapeHtml(reminder.type)}</span><strong>${escapeHtml(reminder.title)}</strong><small>${escapeHtml(reminder.nickname)}</small></div><time class="${due ? 'text-danger' : ''}">${formatDate(reminder.next_due_at)}</time></article>`;
-}
-
-export async function wishlistPage() {
-  const { data } = await api('/wishlist');
-  return {
-    title: 'Your wishlist',
-    html: layout(
-      'Wishlist',
-      '/customer/wishlist',
-      data.length
-        ? `<div class="plant-grid">${data.map((plant) => plantCard(plant)).join('')}</div>`
-        : emptyView(
-            'Nothing saved yet',
-            'Save plants while you browse and they will wait here.',
-            '<a class="btn btn-primary" href="/shop" data-link>Explore plants</a>',
-          ),
-    ),
-  };
-}
-
-export async function cartPage() {
-  const { data: cart } = await api('/cart');
-  const content = cart.items.length
-    ? `<div class="checkout-layout"><section class="dashboard-card"><div class="card-heading"><h2>${cart.items.length} cart item${cart.items.length === 1 ? '' : 's'}</h2></div><div class="cart-list">${cart.items.map((item) => `<article class="cart-item"><img src="${safeImageUrl(item.image_url)}" alt="${escapeHtml(item.name)}" width="120" height="120"><div class="cart-item-copy"><p class="eyebrow">${escapeHtml(item.nursery_name)}</p><h3><a href="/plants/${escapeHtml(item.slug)}" data-link>${escapeHtml(item.name)}</a></h3><p>${formatMoney(item.price, item.currency)}</p>${item.available ? '' : '<small class="text-danger">Quantity or availability changed. Update before checkout.</small>'}</div><form data-form="cart-quantity" data-item-id="${item.id}"><label>Quantity<input name="quantity" type="number" min="1" max="100" value="${item.quantity}"></label><button class="btn btn-sm btn-outline-dark" type="submit">Update</button><button class="btn btn-sm btn-link text-danger" type="button" data-action="remove-cart" data-item-id="${item.id}">Remove</button></form></article>`).join('')}</div></section><aside class="order-summary"><h2>Order summary</h2><div><span>Subtotal</span><strong>${formatMoney(cart.totalAmount, cart.currency)}</strong></div><div><span>Delivery</span><strong>Calculated at checkout</strong></div><hr><div class="summary-total"><span>Total</span><strong>${formatMoney(cart.totalAmount, cart.currency)}</strong></div><a class="btn btn-primary w-100 ${cart.items.every((item) => item.available) ? '' : 'disabled'}" href="/customer/checkout" data-link>Continue to checkout</a><small>Final price and stock are checked securely when you place the order.</small></aside></div>`
-    : emptyView(
-        'Your cart is ready for something green',
-        'Add a plant from any approved nursery to get started.',
-        '<a class="btn btn-primary" href="/shop" data-link>Shop plants</a>',
-      );
-  return { title: 'Your cart', html: layout('Shopping cart', '/customer/cart', content) };
-}
-
-export async function checkoutPage() {
-  const [{ data: cart }, { data: profile }] = await Promise.all([api('/cart'), api('/profile')]);
-  if (!cart.items.length)
-    return {
-      title: 'Checkout',
-      html: layout(
-        'Checkout',
-        '/customer/cart',
-        emptyView(
-          'Your cart is empty',
-          'Add a plant before checking out.',
-          '<a class="btn btn-primary" href="/shop" data-link>Shop plants</a>',
-        ),
-      ),
-    };
-  const address = profile.address ?? {};
-  return {
-    title: 'Checkout',
-    html: layout(
-      'Checkout',
-      '/customer/cart',
-      `<div class="checkout-layout"><form class="dashboard-card surface-form" data-form="checkout"><h2>Delivery details</h2><div class="form-grid"><label>Delivery name<input name="name" required maxlength="120" value="${escapeHtml(profile.name)}"></label><label>Phone<input name="phone" type="tel" required value="${escapeHtml(profile.phone || '')}"></label></div><label>Address line<input name="line1" required minlength="5" maxlength="200" value="${escapeHtml(address.line1 || '')}"></label><label>Address line 2 <small>optional</small><input name="line2" maxlength="200" value="${escapeHtml(address.line2 || '')}"></label><div class="form-grid"><label>City<input name="city" required value="${escapeHtml(address.city || '')}"></label><label>Region<input name="region" required value="${escapeHtml(address.region || '')}"></label><label>Postal code<input name="postalCode" required value="${escapeHtml(address.postalCode || '')}"></label></div><fieldset class="payment-options"><legend>Payment method</legend><div class="payment-choice payment-choice-selected"><input type="hidden" name="paymentMethod" value="cod"><span><strong>Cash on Delivery</strong><small>Pay when your order arrives. The payment remains pending until fulfilment.</small></span></div></fieldset><div class="form-feedback" aria-live="polite"></div><button class="btn btn-primary btn-lg" type="submit">Place Order</button></form><aside class="order-summary"><h2>Your plants</h2>${cart.items.map((item) => `<div><span>${escapeHtml(item.name)} × ${item.quantity}</span><strong>${formatMoney(Number(item.price) * item.quantity, item.currency)}</strong></div>`).join('')}<hr><div class="summary-total"><span>Total</span><strong>${formatMoney(cart.totalAmount, cart.currency)}</strong></div></aside></div>`,
-    ),
-  };
 }
 
 export async function ordersPage() {
@@ -170,7 +113,7 @@ export async function orderDetailPage(id) {
     html: layout(
       `Order ${order.order_number}`,
       '/customer/orders',
-      `${paymentNotice}<div class="detail-heading"><div>${statusChip(order.status)}<p>Placed ${formatDate(order.created_at)}</p></div><div><strong>${formatMoney(order.total_amount, order.currency)}</strong>${canCancelOrder ? `<button class="btn btn-sm btn-outline-danger ms-3" data-action="cancel-order" data-order-id="${order.id}">Cancel order</button>` : ''}</div></div><div class="dashboard-grid"><section class="dashboard-card"><h2>Items</h2>${order.items.map((item) => `<article class="order-item"><div><strong>${escapeHtml(item.product_name_snapshot)}</strong><small>${escapeHtml(item.nursery_name)} · Qty ${item.quantity}</small></div><div>${statusChip(item.status)}<strong>${formatMoney(Number(item.unit_price_snapshot) * item.quantity, order.currency)}</strong></div></article>`).join('')}</section><aside class="dashboard-card"><h2>Delivery</h2><p><strong>${escapeHtml(order.delivery_name)}</strong><br>${escapeHtml(order.address_snapshot.line1)}<br>${escapeHtml(order.address_snapshot.city)}, ${escapeHtml(order.address_snapshot.region)} ${escapeHtml(order.address_snapshot.postalCode)}<br>${escapeHtml(order.phone)}</p><h2>Payment</h2><p>${escapeHtml(paymentMethod)} · ${statusChip(order.payment_status)}</p>${order.payment_reference ? `<small>Verified reference: ${escapeHtml(order.payment_reference)}</small>` : ''}</aside></div>`,
+      `${paymentNotice}<div class="detail-heading"><div>${statusChip(order.status)}<p>Placed ${formatDate(order.created_at)}</p></div><div><strong>${formatMoney(order.total_amount, order.currency)}</strong>${canCancelOrder ? `<button class="btn btn-sm btn-outline-danger ms-3" data-action="cancel-order" data-order-id="${order.id}">Cancel order</button>` : ''}</div></div><div class="dashboard-grid"><section class="dashboard-card"><h2>Items</h2>${order.items.map((item) => `<article class="order-item"><div><strong>${escapeHtml(item.product_name_snapshot)}</strong><small>${escapeHtml(item.nursery_name)} · Qty ${item.quantity}</small></div><div>${statusChip(item.status)}<strong>${formatMoney(Number(item.unit_price_snapshot) * item.quantity, order.currency)}</strong></div></article>`).join('')}</section><aside class="dashboard-card"><h2>Delivery</h2><p><strong>${escapeHtml(order.delivery_name)}</strong><br>${escapeHtml(order.address_snapshot.line1)}<br>${escapeHtml(order.address_snapshot.city)}, ${escapeHtml(order.address_snapshot.region)} ${escapeHtml(order.address_snapshot.postalCode)}<br>${escapeHtml(order.phone)}</p><h2>Payment</h2><p>${escapeHtml(paymentMethod)} · ${statusChip(order.payment_status)}</p>${order.payment_reference ? `<small>Verified reference: ${escapeHtml(order.payment_reference)}</small>` : ''}<dl class="order-total-breakdown"><div><dt>Products subtotal</dt><dd>${formatMoney(order.subtotal_amount, order.currency)}</dd></div><div><dt>Delivery charges</dt><dd>${formatMoney(order.delivery_amount, order.currency)}</dd></div><div><dt>Grand total</dt><dd><strong>${formatMoney(order.total_amount, order.currency)}</strong></dd></div></dl></aside></div>`,
     ),
   };
 }

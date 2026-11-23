@@ -68,11 +68,7 @@ export function createApp({ environment, database, logger, overrides = {} }) {
   const adminService =
     overrides.adminService ?? createAdminService(createAdminRepository(database));
   const commerceService =
-    overrides.commerceService ??
-    createCommerceService(createCommerceRepository(database), {
-      simulatedCardPaymentsEnabled:
-        environment.NODE_ENV !== 'production' && environment.SIMULATED_CARD_PAYMENTS_ENABLED,
-    });
+    overrides.commerceService ?? createCommerceService(createCommerceRepository(database));
   const gardenService =
     overrides.gardenService ?? createGardenService(createGardenRepository(database));
   const operationsService =

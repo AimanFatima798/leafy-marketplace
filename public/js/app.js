@@ -438,7 +438,6 @@ async function handleForm(event) {
             region: values.region,
             postalCode: values.postalCode,
           },
-          paymentMethod: values.paymentMethod,
         };
         let response;
         let trackingToken;
@@ -788,10 +787,6 @@ document.addEventListener('submit', (event) => {
 
 document.addEventListener('change', (event) => {
   if (handlePlantImageChange(event)) return;
-  if (event.target.matches('input[name="paymentMethod"]')) {
-    const notice = document.querySelector('[data-simulation-notice]');
-    if (notice) notice.hidden = event.target.value !== 'card';
-  }
   const form = event.target.closest('form[data-navigation-form]');
   if (form && event.target.matches('select')) form.requestSubmit();
 });
