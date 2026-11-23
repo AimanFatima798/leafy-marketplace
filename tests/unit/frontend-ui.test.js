@@ -55,6 +55,18 @@ describe('frontend output encoding', () => {
     expect(routes).not.toMatch(/z\.enum\(\[['"]cod['"],\s*['"]card['"]\]\)/);
   });
 
+  it('keeps wishlist and cart content directly below their shopping headings', async () => {
+    const styles = await fs.readFile(
+      new URL('../../public/css/styles.css', import.meta.url),
+      'utf8',
+    );
+
+    expect(styles).toMatch(/\.shopping-page-heading\s*{[^}]*min-height:\s*auto/s);
+    expect(styles).toMatch(
+      /\.shopping-page-heading\s*\+\s*\.section\s*{[^}]*padding-top:\s*clamp\(1\.5rem,\s*3vw,\s*2\.5rem\)/s,
+    );
+  });
+
   it('keeps guest shopping data minimal and removes shopping from customer navigation', async () => {
     const [storage, customerPages, migration] = await Promise.all([
       fs.readFile(new URL('../../public/js/shopping.js', import.meta.url), 'utf8'),
