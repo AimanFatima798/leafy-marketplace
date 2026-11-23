@@ -67,7 +67,9 @@ describe('commerce service', () => {
     };
     const result = await createCommerceService(repository).cart('4');
 
-    expect(result.totalAmount).toBe('501.00');
+    expect(result.subtotalAmount).toBe('501.00');
+    expect(result.deliveryAmount).toBe('250.00');
+    expect(result.totalAmount).toBe('751.00');
     expect(result.items[0].available).toBe(false);
   });
 
@@ -90,7 +92,9 @@ describe('commerce service', () => {
       checkout: vi.fn().mockResolvedValue({
         id: 10,
         orderNumber: 'LFY-TEST',
-        totalAmount: '500.00',
+        subtotalAmount: '500.00',
+        deliveryAmount: '250.00',
+        totalAmount: '750.00',
         currency: 'PKR',
         paymentMethod: 'cod',
         paymentStatus: 'pending',
@@ -101,7 +105,9 @@ describe('commerce service', () => {
     };
     const result = await createCommerceService(repository).checkout('4', delivery);
 
-    expect(repository.checkout).toHaveBeenCalledWith('4', delivery);
+    expect(repository.checkout).toHaveBeenCalledWith('4', delivery, {
+      simulatedCardPayment: false,
+    });
     expect(result.paymentMethod).toBe('cod');
     expect(result.paymentStatus).toBe('pending');
   });
@@ -113,10 +119,60 @@ describe('commerce service', () => {
 
       await expect(
         createCommerceService(repository).checkout('4', { paymentMethod }),
-      ).rejects.toMatchObject({ code: 'INVALID_PAYMENT_METHOD', status: 422 });
+      ).rejects.toMatchObject({ code: 'SIMULATED_CARD_PAYMENT_DISABLED', status: 422 });
       expect(repository.checkout).not.toHaveBeenCalled();
     },
   );
+
+  it('allows the explicit test-only simulated card flow without card details', async () => {
+    const repository = {
+      checkout: vi.fn().mockResolvedValue({
+        id: 10,
+        orderNumber: 'LFY-TEST',
+        subtotalAmount: '500.00',
+        deliveryAmount: '250.00',
+        totalAmount: '750.00',
+        paymentMethod: 'card',
+        paymentStatus: 'paid',
+        simulatedPayment: true,
+      }),
+    };
+    const service = createCommerceService(repository, { simulatedCardPaymentsEnabled: true });
+
+    const result = await service.checkout('4', { paymentMethod: 'card' });
+
+    expect(repository.checkout).toHaveBeenCalledWith(
+      '4',
+      { paymentMethod: 'card' },
+      { simulatedCardPayment: true },
+    );
+    expect(result).toMatchObject({ paymentStatus: 'paid', simulatedPayment: true });
+  });
+
+  it('hashes guest tracking credentials before repository access', async () => {
+    const repository = {
+      guestCheckout: vi.fn().mockResolvedValue({
+        id: 11,
+        orderNumber: 'LFY-20261123-ABC123',
+        subtotalAmount: '500.00',
+        deliveryAmount: '250.00',
+        totalAmount: '750.00',
+        paymentMethod: 'cod',
+        paymentStatus: 'pending',
+      }),
+    };
+    const trackingToken = 'a'.repeat(43);
+
+    await createCommerceService(repository).guestCheckout(
+      { paymentMethod: 'cod' },
+      [{ plantId: '1', quantity: 1 }],
+      { idempotencyKey: '123e4567-e89b-42d3-a456-426614174000', trackingToken },
+    );
+
+    const access = repository.guestCheckout.mock.calls[0][2];
+    expect(access.trackingTokenHash).toBeInstanceOf(Buffer);
+    expect(access).not.toHaveProperty('trackingToken');
+  });
 
   it('uses the same not-found response for foreign and missing order items', async () => {
     const repository = { updateOrderItemStatus: vi.fn().mockResolvedValue(null) };

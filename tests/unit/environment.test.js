@@ -15,6 +15,7 @@ describe('environment configuration', () => {
     expect(environment.PORT).toBe(3000);
     expect(environment.DATABASE_POOL_SIZE).toBe(10);
     expect(environment.TRUST_PROXY).toBe(false);
+    expect(environment.SIMULATED_CARD_PAYMENTS_ENABLED).toBe(false);
   });
 
   it('rejects missing database credentials', () => {

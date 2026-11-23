@@ -279,7 +279,8 @@ export function createAdminRepository(database) {
       }
       if (search) {
         conditions.push(`(
-          o.order_number LIKE ? OR u.name LIKE ? OR u.email LIKE ? OR
+          o.order_number LIKE ? OR COALESCE(u.name, goc.full_name) LIKE ? OR
+          COALESCE(u.email, goc.email) LIKE ? OR
           EXISTS (
             SELECT 1 FROM order_items search_oi
             INNER JOIN nurseries search_n ON search_n.id = search_oi.nursery_id
@@ -291,12 +292,15 @@ export function createAdminRepository(database) {
       const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
       const [items] = await database.execute(
         `SELECT o.id, o.order_number, o.total_amount, o.currency, o.payment_method,
-                o.payment_status, o.created_at, u.name AS customer_name, u.email AS customer_email,
+                o.payment_status, o.created_at,
+                COALESCE(u.name, goc.full_name, 'Guest customer') AS customer_name,
+                COALESCE(u.email, goc.email, 'Guest checkout') AS customer_email,
                 GROUP_CONCAT(DISTINCT n.name ORDER BY n.name SEPARATOR ', ') AS nursery_names,
                 GROUP_CONCAT(oi.status ORDER BY oi.id) AS item_statuses,
                 SUM(oi.quantity) AS item_count
          FROM orders o
-         INNER JOIN users u ON u.id = o.user_id
+         LEFT JOIN users u ON u.id = o.user_id
+         LEFT JOIN guest_order_contacts goc ON goc.order_id = o.id
          INNER JOIN order_items oi ON oi.order_id = o.id
          INNER JOIN nurseries n ON n.id = oi.nursery_id
          ${where}
@@ -308,7 +312,8 @@ export function createAdminRepository(database) {
       const [countRows] = await database.execute(
         `SELECT COUNT(*) AS total
          FROM orders o
-         INNER JOIN users u ON u.id = o.user_id
+         LEFT JOIN users u ON u.id = o.user_id
+         LEFT JOIN guest_order_contacts goc ON goc.order_id = o.id
          ${where}`,
         parameters,
       );
@@ -323,9 +328,12 @@ export function createAdminRepository(database) {
           `SELECT o.id, o.order_number, o.delivery_name, o.phone, o.address_snapshot,
                   o.subtotal_amount, o.delivery_amount, o.total_amount, o.currency,
                   o.payment_method, o.payment_status, o.created_at, o.updated_at,
-                  u.id AS customer_id, u.name AS customer_name, u.email AS customer_email
+                  u.id AS customer_id,
+                  COALESCE(u.name, goc.full_name, 'Guest customer') AS customer_name,
+                  COALESCE(u.email, goc.email, 'Guest checkout') AS customer_email
            FROM orders o
-           INNER JOIN users u ON u.id = o.user_id
+           LEFT JOIN users u ON u.id = o.user_id
+           LEFT JOIN guest_order_contacts goc ON goc.order_id = o.id
            WHERE o.id = ? LIMIT 1`,
           [orderId],
         );
@@ -346,10 +354,10 @@ export function createAdminRepository(database) {
         const [history] = await connection.execute(
           `SELECT h.id, h.order_item_id, h.old_status, h.new_status, h.note, h.changed_at,
                   oi.product_name_snapshot,
-                  u.name AS changed_by_name
+                  COALESCE(u.name, 'Guest checkout') AS changed_by_name
            FROM order_item_status_history h
            INNER JOIN order_items oi ON oi.id = h.order_item_id
-           INNER JOIN users u ON u.id = h.changed_by
+           LEFT JOIN users u ON u.id = h.changed_by
            WHERE oi.order_id = ?
            ORDER BY h.changed_at, h.id`,
           [orderId],
@@ -375,7 +383,11 @@ export function createAdminRepository(database) {
               FROM order_items oi
               INNER JOIN orders o ON o.id = oi.order_id
               WHERE oi.status = 'delivered'
-                AND (o.payment_method = 'cod' OR o.payment_status = 'paid')) AS completed_sales`,
+                AND (o.payment_method = 'cod' OR o.payment_status = 'paid')
+                AND NOT EXISTS (
+                  SELECT 1 FROM payment_transactions pt
+                  WHERE pt.order_id = o.id AND pt.provider = 'simulation'
+                )) AS completed_sales`,
       );
       return rows[0];
     },

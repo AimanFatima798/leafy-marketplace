@@ -1,7 +1,10 @@
 import { ApplicationError } from '../lib/application-error.js';
-import { calculateLineTotal, minorUnitsToDecimal } from '../lib/money.js';
+import { calculateLineTotal, decimalToMinorUnits, minorUnitsToDecimal } from '../lib/money.js';
 import { deriveOrderStatus } from '../lib/order-status.js';
 import { paginationMeta } from '../lib/pagination.js';
+import { hashToken } from '../lib/security.js';
+
+const DELIVERY_AMOUNT = '250.00';
 
 function identifiers(value) {
   const result = { ...value };
@@ -12,9 +15,9 @@ function identifiers(value) {
 }
 
 function cartResponse(items) {
-  let total = 0n;
+  let subtotal = 0n;
   const serialized = items.map((item) => {
-    total += calculateLineTotal(item.price, Number(item.quantity));
+    subtotal += calculateLineTotal(item.price, Number(item.quantity));
     return {
       ...identifiers(item),
       price: String(item.price),
@@ -26,7 +29,14 @@ function cartResponse(items) {
         Number(item.stock_quantity) >= Number(item.quantity),
     };
   });
-  return { items: serialized, totalAmount: minorUnitsToDecimal(total), currency: 'PKR' };
+  const delivery = items.length ? decimalToMinorUnits(DELIVERY_AMOUNT) : 0n;
+  return {
+    items: serialized,
+    subtotalAmount: minorUnitsToDecimal(subtotal),
+    deliveryAmount: minorUnitsToDecimal(delivery),
+    totalAmount: minorUnitsToDecimal(subtotal + delivery),
+    currency: 'PKR',
+  };
 }
 
 function cartMutationError(result) {
@@ -47,8 +57,73 @@ function cartMutationError(result) {
   }
 }
 
-export function createCommerceService(repository) {
+function checkoutError(result) {
+  if (result.error === 'empty') {
+    throw new ApplicationError({ code: 'EMPTY_CART', message: 'Your cart is empty.', status: 409 });
+  }
+  if (result.error === 'unavailable') {
+    throw new ApplicationError({
+      code: 'PLANT_UNAVAILABLE',
+      message: `${result.plantName} is no longer available. Update your cart to continue.`,
+      status: 409,
+    });
+  }
+  if (result.error === 'stock') {
+    throw new ApplicationError({
+      code: 'INSUFFICIENT_STOCK',
+      message: `Only ${result.available} of ${result.plantName} remain. Update your cart to continue.`,
+      status: 409,
+      details: { available: result.available },
+    });
+  }
+  if (result.error === 'user_not_found') {
+    throw new ApplicationError({
+      code: 'ACCOUNT_UNAVAILABLE',
+      message: 'Your account is no longer available. Sign in again before continuing.',
+      status: 403,
+    });
+  }
+  if (result.error === 'idempotency_conflict') {
+    throw new ApplicationError({
+      code: 'CHECKOUT_REQUEST_CONFLICT',
+      message: 'This checkout request could not be verified. Refresh the checkout and try again.',
+      status: 409,
+    });
+  }
+}
+
+function orderResult(result) {
   return {
+    id: String(result.id),
+    orderNumber: result.orderNumber,
+    subtotalAmount: result.subtotalAmount,
+    deliveryAmount: result.deliveryAmount,
+    totalAmount: result.totalAmount,
+    paymentMethod: result.paymentMethod,
+    paymentStatus: result.paymentStatus,
+    simulatedPayment: Boolean(result.simulatedPayment),
+    duplicate: Boolean(result.duplicate),
+  };
+}
+
+export function createCommerceService(repository, { simulatedCardPaymentsEnabled = false } = {}) {
+  function simulatedPayment(paymentMethod) {
+    if (paymentMethod === 'cod') return false;
+    if (paymentMethod === 'card' && simulatedCardPaymentsEnabled) return true;
+    throw new ApplicationError({
+      code: 'SIMULATED_CARD_PAYMENT_DISABLED',
+      message: 'Simulated card payments are not enabled. Choose Cash on Delivery.',
+      status: 422,
+    });
+  }
+
+  return {
+    configuration() {
+      return { simulatedCardPaymentsEnabled, deliveryAmount: DELIVERY_AMOUNT, currency: 'PKR' };
+    },
+    async quote(requestedItems) {
+      return cartResponse(await repository.quoteItems(requestedItems));
+    },
     async wishlist(userId) {
       return (await repository.listWishlist(userId)).map((item) => ({
         ...identifiers(item),
@@ -88,50 +163,69 @@ export function createCommerceService(repository) {
       return { id: String(itemId), removed: true };
     },
     async checkout(userId, delivery) {
-      if (delivery.paymentMethod !== 'cod') {
+      const result = await repository.checkout(userId, delivery, {
+        simulatedCardPayment: simulatedPayment(delivery.paymentMethod),
+      });
+      if (result.error) checkoutError(result);
+      return orderResult(result);
+    },
+    async guestCheckout(delivery, requestedItems, access) {
+      const result = await repository.guestCheckout(
+        delivery,
+        requestedItems,
+        {
+          idempotencyKey: access.idempotencyKey,
+          trackingTokenHash: hashToken(access.trackingToken),
+        },
+        { simulatedCardPayment: simulatedPayment(delivery.paymentMethod) },
+      );
+      if (result.error) checkoutError(result);
+      return orderResult(result);
+    },
+    async trackGuestOrder(orderNumberValue, trackingToken) {
+      const order = await repository.trackGuestOrder(orderNumberValue, hashToken(trackingToken));
+      if (!order) {
         throw new ApplicationError({
-          code: 'INVALID_PAYMENT_METHOD',
-          message: 'Cash on Delivery is the only available payment method.',
-          status: 422,
-        });
-      }
-      const result = await repository.checkout(userId, delivery);
-      if (result.error === 'empty') {
-        throw new ApplicationError({
-          code: 'EMPTY_CART',
-          message: 'Your cart is empty.',
-          status: 409,
-        });
-      }
-      if (result.error === 'unavailable') {
-        throw new ApplicationError({
-          code: 'PLANT_UNAVAILABLE',
-          message: `${result.plantName} is no longer available. Update your cart to continue.`,
-          status: 409,
-        });
-      }
-      if (result.error === 'stock') {
-        throw new ApplicationError({
-          code: 'INSUFFICIENT_STOCK',
-          message: `Only ${result.available} of ${result.plantName} remain. Update your cart to continue.`,
-          status: 409,
-          details: { available: result.available },
-        });
-      }
-      if (result.error === 'user_not_found') {
-        throw new ApplicationError({
-          code: 'ACCOUNT_UNAVAILABLE',
-          message: 'Your account is no longer available. Sign in again before checking out.',
-          status: 403,
+          code: 'ORDER_NOT_FOUND',
+          message: 'The order number or tracking token is incorrect.',
+          status: 404,
         });
       }
       return {
-        id: String(result.id),
-        orderNumber: result.orderNumber,
-        totalAmount: result.totalAmount,
-        paymentMethod: result.paymentMethod,
-        paymentStatus: result.paymentStatus,
+        ...identifiers(order),
+        subtotal_amount: String(order.subtotal_amount),
+        delivery_amount: String(order.delivery_amount),
+        total_amount: String(order.total_amount),
+        status: deriveOrderStatus(order.items.map((item) => item.status)),
+        items: order.items.map((item) => ({ ...item, quantity: Number(item.quantity) })),
       };
+    },
+    async claimGuestOrder(userId, orderNumberValue, trackingToken) {
+      const result = await repository.claimGuestOrder(
+        userId,
+        orderNumberValue,
+        hashToken(trackingToken),
+      );
+      if (result.error === 'not_found') {
+        throw new ApplicationError({
+          code: 'ORDER_NOT_FOUND',
+          message: 'The order number or tracking token is incorrect.',
+          status: 404,
+        });
+      }
+      if (result.error === 'already_claimed') {
+        throw new ApplicationError({
+          code: 'ORDER_ALREADY_CLAIMED',
+          message: 'This guest order is already linked to another account.',
+          status: 409,
+        });
+      }
+      return { id: String(result.id), claimed: true };
+    },
+    async mergeGuestShopping(userId, cartItems, wishlistPlantIds) {
+      const result = await repository.mergeGuestShopping(userId, cartItems, wishlistPlantIds);
+      if (result.error) checkoutError(result);
+      return result;
     },
     async listOrders(userId, pagination) {
       const result = await repository.listOrders(userId, pagination);

@@ -67,3 +67,15 @@ export const imageUploadRateLimit = createLimiter({
   limit: 60,
   message: 'Too many image upload requests. Please wait and try again.',
 });
+
+export const guestCheckoutRateLimit = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  message: 'Too many checkout attempts. Please wait and try again.',
+});
+
+export const guestOrderTrackingRateLimit = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  message: 'Too many order tracking attempts. Please wait and try again.',
+});
