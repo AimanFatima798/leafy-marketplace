@@ -67,6 +67,20 @@ describe('frontend output encoding', () => {
     );
   });
 
+  it('uses the current catalogue price bounds and only indoor/outdoor shop categories', async () => {
+    const pages = await fs.readFile(
+      new URL('../../public/js/pages/public.pages.js', import.meta.url),
+      'utf8',
+    );
+
+    expect(pages).toContain('const priceRange = meta.priceRange;');
+    expect(pages).toContain('defaultMinPrice');
+    expect(pages).toContain('defaultMaxPrice');
+    expect(pages).toMatch(/<label>Category<select name="plantType">/);
+    expect(pages).not.toContain('<label>Space<select name="plantType">');
+    expect(pages).not.toContain('<label>Category<select name="category">');
+  });
+
   it('keeps guest shopping data minimal and removes shopping from customer navigation', async () => {
     const [storage, customerPages, migration] = await Promise.all([
       fs.readFile(new URL('../../public/js/shopping.js', import.meta.url), 'utf8'),

@@ -5,12 +5,14 @@ const SORT_SQL = {
   name_asc: 'p.name ASC, p.id ASC',
 };
 
+const PUBLIC_CATALOGUE_CONDITIONS = [
+  "p.status = 'active'",
+  'c.is_active = TRUE',
+  "n.approval_status = 'approved'",
+];
+
 function buildFilters(filters) {
-  const conditions = [
-    "p.status = 'active'",
-    'c.is_active = TRUE',
-    "n.approval_status = 'approved'",
-  ];
+  const conditions = [...PUBLIC_CATALOGUE_CONDITIONS];
   const parameters = [];
 
   if (filters.search) {
@@ -95,7 +97,14 @@ export function createCatalogueRepository(database) {
          WHERE ${where}`,
         parameters,
       );
-      return { items: rows, total: Number(countRows[0].total) };
+      const [priceRangeRows] = await database.execute(
+        `SELECT MIN(p.price) AS minimum_price, MAX(p.price) AS maximum_price, MIN(p.currency) AS currency
+         FROM plants p
+         INNER JOIN categories c ON c.id = p.category_id
+         INNER JOIN nurseries n ON n.id = p.nursery_id
+         WHERE ${PUBLIC_CATALOGUE_CONDITIONS.join(' AND ')}`,
+      );
+      return { items: rows, total: Number(countRows[0].total), priceRange: priceRangeRows[0] };
     },
 
     async findBySlug(slug) {

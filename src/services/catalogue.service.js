@@ -17,9 +17,17 @@ export function createCatalogueService(repository) {
   return {
     async list(filters, pagination) {
       const result = await repository.list(filters, pagination);
+      const priceRange =
+        result.priceRange?.minimum_price === null || !result.priceRange
+          ? null
+          : {
+              min: String(result.priceRange.minimum_price),
+              max: String(result.priceRange.maximum_price),
+              currency: result.priceRange.currency ?? 'PKR',
+            };
       return {
         items: result.items.map(serializePlant),
-        meta: paginationMeta({ ...pagination, total: result.total }),
+        meta: { ...paginationMeta({ ...pagination, total: result.total }), priceRange },
       };
     },
     async detail(slug) {

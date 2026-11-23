@@ -4,6 +4,23 @@ import { createCatalogueService } from '../../src/services/catalogue.service.js'
 import { createNurseryService } from '../../src/services/nursery.service.js';
 
 describe('marketplace services', () => {
+  it('returns published catalogue price bounds with list metadata', async () => {
+    const repository = {
+      list: vi.fn().mockResolvedValue({
+        items: [],
+        total: 0,
+        priceRange: { minimum_price: '1200.00', maximum_price: '4500.00', currency: 'PKR' },
+      }),
+    };
+
+    const result = await createCatalogueService(repository).list(
+      {},
+      { page: 1, pageSize: 12, offset: 0 },
+    );
+
+    expect(result.meta.priceRange).toEqual({ min: '1200.00', max: '4500.00', currency: 'PKR' });
+  });
+
   it('returns a safe not-found error for unavailable public plants', async () => {
     const service = createCatalogueService({ findBySlug: vi.fn().mockResolvedValue(null) });
 

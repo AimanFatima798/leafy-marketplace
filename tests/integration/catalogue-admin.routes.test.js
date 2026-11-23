@@ -23,7 +23,13 @@ function createContext(identity = null) {
   const catalogueService = {
     list: vi.fn().mockResolvedValue({
       items: [{ id: '1', name: 'Monstera' }],
-      meta: { page: 1, pageSize: 12, total: 1, totalPages: 1 },
+      meta: {
+        page: 1,
+        pageSize: 12,
+        total: 1,
+        totalPages: 1,
+        priceRange: { min: '1200.00', max: '4500.00', currency: 'PKR' },
+      },
     }),
     categories: vi.fn().mockResolvedValue([]),
     detail: vi.fn().mockResolvedValue({ id: '1', slug: 'monstera', name: 'Monstera' }),
