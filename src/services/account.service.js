@@ -2,7 +2,9 @@ import bcrypt from 'bcryptjs';
 import { ApplicationError } from '../lib/application-error.js';
 import { hashToken } from '../lib/security.js';
 
-export function createAccountService(repository) {
+const PASSWORD_HASH_ROUNDS = 12;
+
+export function createAccountService(repository, { passwordSecurity = bcrypt } = {}) {
   return {
     async profile(userId) {
       const profile = await repository.getProfile(userId);
@@ -21,14 +23,17 @@ export function createAccountService(repository) {
     },
     async changePassword({ userId, currentPassword, newPassword, sessionToken }) {
       const credentials = await repository.passwordCredentials(userId);
-      if (!credentials || !(await bcrypt.compare(currentPassword, credentials.password_hash))) {
+      if (
+        !credentials ||
+        !(await passwordSecurity.compare(currentPassword, credentials.password_hash))
+      ) {
         throw new ApplicationError({
           code: 'CURRENT_PASSWORD_INCORRECT',
           message: 'Your current password is incorrect.',
           status: 400,
         });
       }
-      const passwordHash = await bcrypt.hash(newPassword, 12);
+      const passwordHash = await passwordSecurity.hash(newPassword, PASSWORD_HASH_ROUNDS);
       await repository.changePassword({
         userId,
         passwordHash,

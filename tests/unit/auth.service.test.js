@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import { describe, expect, it, vi } from 'vitest';
 import { createAuthService } from '../../src/services/auth.service.js';
 
@@ -23,16 +22,22 @@ function createService(overrides = {}) {
     sendPasswordReset: vi.fn(),
     ...overrides.mailService,
   };
+  const passwordSecurity = {
+    hash: vi.fn().mockResolvedValue('secure-password-hash'),
+    compare: vi.fn().mockResolvedValue(false),
+    ...overrides.passwordSecurity,
+  };
   return {
     repository,
     mailService,
-    service: createAuthService({ repository, mailService, environment }),
+    passwordSecurity,
+    service: createAuthService({ repository, mailService, environment, passwordSecurity }),
   };
 }
 
 describe('authentication service', () => {
   it('hashes customer passwords before persistence', async () => {
-    const { service, repository } = createService();
+    const { service, repository, passwordSecurity } = createService();
     repository.registerCustomer.mockImplementation(async (user) => ({
       id: 1,
       name: user.name,
@@ -50,27 +55,33 @@ describe('authentication service', () => {
     });
 
     const persisted = repository.registerCustomer.mock.calls[0][0];
-    expect(persisted.passwordHash).not.toBe('StrongPassword123');
-    expect(await bcrypt.compare('StrongPassword123', persisted.passwordHash)).toBe(true);
+    expect(passwordSecurity.hash).toHaveBeenCalledWith('StrongPassword123', 12);
+    expect(persisted.passwordHash).toBe('secure-password-hash');
   });
 
   it('uses a generic error for an unknown login', async () => {
-    const { service, repository } = createService();
+    const { service, repository, passwordSecurity } = createService();
     repository.findUserByEmail.mockResolvedValue(null);
 
     await expect(
       service.login({ email: 'unknown@example.com', password: 'WrongPassword1' }),
     ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS', status: 401 });
     expect(repository.createSession).not.toHaveBeenCalled();
+    expect(passwordSecurity.compare).toHaveBeenCalledWith(
+      'WrongPassword1',
+      expect.stringContaining('InvalidHashToEqualizeTiming'),
+    );
   });
 
   it('creates an opaque hashed session for a valid login', async () => {
-    const { service, repository } = createService();
+    const { service, repository } = createService({
+      passwordSecurity: { compare: vi.fn().mockResolvedValue(true) },
+    });
     repository.findUserByEmail.mockResolvedValue({
       id: 8,
       name: 'Ayesha Khan',
       email: 'ayesha@example.com',
-      password_hash: await bcrypt.hash('StrongPassword123', 4),
+      password_hash: 'stored-password-hash',
       role: 'customer',
       status: 'active',
     });
@@ -92,12 +103,14 @@ describe('authentication service', () => {
   });
 
   it('stores missing optional session metadata as SQL-safe null values', async () => {
-    const { service, repository } = createService();
+    const { service, repository } = createService({
+      passwordSecurity: { compare: vi.fn().mockResolvedValue(true) },
+    });
     repository.findUserByEmail.mockResolvedValue({
       id: 8,
       name: 'Ayesha Khan',
       email: 'ayesha@example.com',
-      password_hash: await bcrypt.hash('StrongPassword123', 4),
+      password_hash: 'stored-password-hash',
       role: 'customer',
       status: 'active',
     });

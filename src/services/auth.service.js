@@ -24,10 +24,15 @@ function publicIdentity(identity) {
   };
 }
 
-export function createAuthService({ repository, mailService, environment }) {
+export function createAuthService({
+  repository,
+  mailService,
+  environment,
+  passwordSecurity = bcrypt,
+}) {
   return {
     async register(input) {
-      const passwordHash = await bcrypt.hash(input.password, PASSWORD_HASH_ROUNDS);
+      const passwordHash = await passwordSecurity.hash(input.password, PASSWORD_HASH_ROUNDS);
       try {
         const identity =
           input.role === 'nursery_owner'
@@ -62,8 +67,8 @@ export function createAuthService({ repository, mailService, environment }) {
     async login({ email, password, ipAddress, userAgent }) {
       const user = await repository.findUserByEmail(email);
       const passwordMatches = user
-        ? await bcrypt.compare(password, user.password_hash)
-        : await bcrypt.compare(
+        ? await passwordSecurity.compare(password, user.password_hash)
+        : await passwordSecurity.compare(
             password,
             '$2b$12$InvalidHashToEqualizeTiming0123456789012345678901234567890',
           );
@@ -128,7 +133,7 @@ export function createAuthService({ repository, mailService, environment }) {
     },
 
     async resetPassword({ token, password }) {
-      const passwordHash = await bcrypt.hash(password, PASSWORD_HASH_ROUNDS);
+      const passwordHash = await passwordSecurity.hash(password, PASSWORD_HASH_ROUNDS);
       const consumed = await repository.consumePasswordResetToken({
         tokenHash: hashToken(token),
         passwordHash,
