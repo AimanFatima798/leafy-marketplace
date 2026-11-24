@@ -11,6 +11,8 @@ function serializePlant(plant) {
     price: String(plant.price),
     stock_quantity: Number(plant.stock_quantity),
     low_stock_threshold: Number(plant.low_stock_threshold),
+    delivery_min_days: Number(plant.delivery_min_days),
+    delivery_max_days: Number(plant.delivery_max_days),
     ...(plant.images
       ? {
           images: plant.images.map((image) => ({

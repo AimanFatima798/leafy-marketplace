@@ -1,6 +1,7 @@
 import { api } from '../api.js';
 import { guestCart, guestWishlist } from '../shopping.js';
 import {
+  deliveryEstimateMarkup,
   emptyView,
   escapeHtml,
   formatDate,
@@ -152,7 +153,7 @@ export async function publicCheckoutPage(user) {
         <div class="form-grid"><label>City<input name="city" autocomplete="address-level2" required minlength="2" maxlength="100" value="${escapeHtml(address.city || '')}"></label><label>Province<input name="region" autocomplete="address-level1" required minlength="2" maxlength="100" value="${escapeHtml(address.region || '')}"></label><label>Postal code<input name="postalCode" autocomplete="postal-code" required minlength="3" maxlength="20" value="${escapeHtml(address.postalCode || '')}"></label></div>
         <section class="cod-payment-card" aria-labelledby="payment-heading"><h2 id="payment-heading">Cash on Delivery</h2><p>Pay when your order arrives.</p></section>
         <div class="form-feedback" aria-live="polite"></div><button class="btn btn-primary btn-lg" type="submit">Place order</button>
-      </form><aside class="order-summary"><h2>Your order</h2>${cart.items.map((item) => `<div><span>${escapeHtml(item.name)} × ${item.quantity}</span><strong>${formatMoney(Number(item.price) * item.quantity, item.currency)}</strong></div>`).join('')}${totalsMarkup(cart)}</aside></div></section>`,
+      </form><aside class="order-summary"><h2>Your order</h2>${cart.items.map((item) => `<div><span>${escapeHtml(item.name)} × ${item.quantity}</span><strong>${formatMoney(Number(item.price) * item.quantity, item.currency)}</strong></div>`).join('')}${deliveryEstimateMarkup(cart.deliveryEstimate, { compact: true })}${totalsMarkup(cart)}</aside></div></section>`,
   };
 }
 
@@ -182,12 +183,12 @@ export function orderConfirmationPage() {
     : `<a class="btn btn-outline-dark" href="/customer/orders/${escapeHtml(confirmation.id)}" data-link>View in My Orders</a>`;
   return {
     title: 'Order confirmed',
-    html: `<section class="container narrow-page section order-confirmation"><div class="confirmation-mark" aria-hidden="true">✓</div><p class="eyebrow">Order confirmed</p><h1>Thank you. Your plants are reserved.</h1><p>Order <strong>${escapeHtml(confirmation.orderNumber)}</strong> has been placed.</p><dl><div><dt>Payment</dt><dd>Cash on Delivery</dd></div><div><dt>Products subtotal</dt><dd>${formatMoney(subtotalAmount, 'PKR')}</dd></div><div><dt>Delivery charges</dt><dd>${formatMoney(deliveryAmount, 'PKR')}</dd></div><div><dt>Grand total</dt><dd><strong>${formatMoney(confirmation.totalAmount, 'PKR')}</strong></dd></div></dl>${guestAccess}<a class="btn btn-link" href="/shop" data-link>Continue shopping</a></section>`,
+    html: `<section class="container narrow-page section order-confirmation"><div class="confirmation-mark" aria-hidden="true">✓</div><p class="eyebrow">Order confirmed</p><h1>Thank you. Your plants are reserved.</h1><p>Order <strong>${escapeHtml(confirmation.orderNumber)}</strong> has been placed.</p>${deliveryEstimateMarkup(confirmation.deliveryEstimate, { compact: true })}<dl><div><dt>Payment</dt><dd>Cash on Delivery</dd></div><div><dt>Products subtotal</dt><dd>${formatMoney(subtotalAmount, 'PKR')}</dd></div><div><dt>Delivery charges</dt><dd>${formatMoney(deliveryAmount, 'PKR')}</dd></div><div><dt>Grand total</dt><dd><strong>${formatMoney(confirmation.totalAmount, 'PKR')}</strong></dd></div></dl>${guestAccess}<a class="btn btn-link" href="/shop" data-link>Continue shopping</a></section>`,
   };
 }
 
 export function trackingResultMarkup(order) {
-  return `<article class="tracking-result"><div class="detail-heading"><div><p class="eyebrow">${escapeHtml(order.order_number)}</p><h2>${statusChip(order.status)} Order update</h2><p>Placed ${formatDate(order.created_at)}</p></div><strong>${formatMoney(order.total_amount, order.currency)}</strong></div><div class="data-list">${order.items.map((item) => `<div class="data-row"><div><strong>${escapeHtml(item.product_name_snapshot)}</strong><small>${escapeHtml(item.nursery_name)} · Qty ${item.quantity}</small></div>${statusChip(item.status)}</div>`).join('')}</div></article>`;
+  return `<article class="tracking-result"><div class="detail-heading"><div><p class="eyebrow">${escapeHtml(order.order_number)}</p><h2>${statusChip(order.status)} Order update</h2><p>Placed ${formatDate(order.created_at)}</p></div><strong>${formatMoney(order.total_amount, order.currency)}</strong></div>${deliveryEstimateMarkup(order.delivery_estimate, { compact: true })}<div class="data-list">${order.items.map((item) => `<div class="data-row"><div><strong>${escapeHtml(item.product_name_snapshot)}</strong><small>${escapeHtml(item.nursery_name)} · Qty ${item.quantity}</small></div>${statusChip(item.status)}</div>`).join('')}</div></article>`;
 }
 
 export function trackOrderPage() {

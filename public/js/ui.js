@@ -27,6 +27,48 @@ export function formatDate(value, options = {}) {
   }).format(new Date(value));
 }
 
+function deliveryDate(value) {
+  return new Date(`${String(value).slice(0, 10)}T00:00:00.000Z`);
+}
+
+export function formatDeliveryDateRange(startDate, endDate) {
+  if (!startDate || !endDate) return '';
+  const start = deliveryDate(startDate);
+  const end = deliveryDate(endDate);
+  const sameYear = start.getUTCFullYear() === end.getUTCFullYear();
+  const sameMonth = sameYear && start.getUTCMonth() === end.getUTCMonth();
+  if (sameMonth) {
+    const month = new Intl.DateTimeFormat('en-PK', { month: 'long', timeZone: 'UTC' }).format(end);
+    return `${start.getUTCDate()}–${end.getUTCDate()} ${month}`;
+  }
+  const startOptions = {
+    day: 'numeric',
+    month: 'long',
+    ...(sameYear ? {} : { year: 'numeric' }),
+    timeZone: 'UTC',
+  };
+  const endOptions = {
+    day: 'numeric',
+    month: 'long',
+    ...(sameYear ? {} : { year: 'numeric' }),
+    timeZone: 'UTC',
+  };
+  const startLabel = new Intl.DateTimeFormat('en-PK', startOptions).format(start);
+  const endLabel = new Intl.DateTimeFormat('en-PK', endOptions).format(end);
+  return `${startLabel}–${endLabel}`;
+}
+
+export function deliveryEstimateMarkup(estimate, { compact = false } = {}) {
+  if (!estimate?.startDate || !estimate?.endDate) return '';
+  const minimum = Number(estimate.minDays);
+  const maximum = Number(estimate.maxDays);
+  const duration = minimum === maximum ? `${minimum} days` : `${minimum}–${maximum} days`;
+  return `<section class="delivery-estimate ${compact ? 'delivery-estimate-compact' : ''}" aria-label="Estimated delivery information">
+    <svg class="delivery-estimate-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h11v10H3zM14 10h3.5l3.5 3.5v3H14zM6.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg>
+    <div><strong>Estimated delivery: ${escapeHtml(formatDeliveryDateRange(estimate.startDate, estimate.endDate))}</strong><span>Standard delivery · Within ${escapeHtml(duration)}</span></div>
+  </section>`;
+}
+
 export function statusChip(status) {
   const label = String(status ?? 'unknown').replaceAll('_', ' ');
   return `<span class="status-chip status-${escapeHtml(status)}">${escapeHtml(label)}</span>`;

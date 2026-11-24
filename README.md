@@ -84,21 +84,22 @@ Nursery images upload directly from the browser to Vercel Blob with a short-live
 
 ## Commands
 
-| Command                            | Purpose                                         |
-| ---------------------------------- | ----------------------------------------------- |
-| `npm.cmd run dev`                  | Start the local server with file watching       |
-| `npm.cmd start`                    | Start the local server without watching         |
-| `npm.cmd run env:generate-secrets` | Generate or rotate local application secrets    |
-| `npm.cmd run db:migrate`           | Apply checksummed SQL migrations                |
-| `npm.cmd run admin:provision`      | Create the initial non-public admin account     |
-| `npm.cmd run db:seed`              | Seed repeatable demo data using local passwords |
-| `npm.cmd run db:verify-images`     | Verify image persistence in the test database   |
-| `npm.cmd run audit:responsive`     | Run the real-browser responsive layout audit    |
-| `npm.cmd test`                     | Run all tests                                   |
-| `npm.cmd run test:coverage`        | Run tests with coverage                         |
-| `npm.cmd run lint`                 | Run ESLint                                      |
-| `npm.cmd run format:check`         | Verify formatting                               |
-| `npm.cmd run check`                | Run lint, tests and formatting                  |
+| Command                             | Purpose                                         |
+| ----------------------------------- | ----------------------------------------------- |
+| `npm.cmd run dev`                   | Start the local server with file watching       |
+| `npm.cmd start`                     | Start the local server without watching         |
+| `npm.cmd run env:generate-secrets`  | Generate or rotate local application secrets    |
+| `npm.cmd run db:migrate`            | Apply checksummed SQL migrations                |
+| `npm.cmd run admin:provision`       | Create the initial non-public admin account     |
+| `npm.cmd run db:seed`               | Seed repeatable demo data using local passwords |
+| `npm.cmd run db:seed-sample-plants` | Add the idempotent 12-plant demo catalogue      |
+| `npm.cmd run db:verify-images`      | Verify image persistence in the test database   |
+| `npm.cmd run audit:responsive`      | Run the real-browser responsive layout audit    |
+| `npm.cmd test`                      | Run all tests                                   |
+| `npm.cmd run test:coverage`         | Run tests with coverage                         |
+| `npm.cmd run lint`                  | Run ESLint                                      |
+| `npm.cmd run format:check`          | Verify formatting                               |
+| `npm.cmd run check`                 | Run lint, tests and formatting                  |
 
 The responsive audit requires a Chromium-based browser. Set `BROWSER_PATH` if it is not installed
 in a standard Windows, macOS or Linux location. Public pages are always checked; dashboard pages
@@ -142,6 +143,8 @@ Home, Shop, plant details, Wishlist, Cart, Checkout, order confirmation and gues
 Guest checkout stores contact details separately from account records, creates inventory and order records in one transaction, and adds PKR 250 delivery once per order. The browser generates an idempotency key and a private tracking token; MySQL stores only the token's SHA-256 hash. Guests need both the order number and token to track or claim an order, so email matching alone cannot expose or attach an order.
 
 Cash on Delivery is the only payment method for new orders and always starts with a `pending` payment status. The server assigns `payment_method = 'cod'`; clients cannot select or override it. Historical gateway and simulated-payment records remain untouched for audit and order-history purposes, but no card flow is exposed or processed for new checkout.
+
+Nursery owners configure a minimum and maximum calendar-day delivery duration per plant; existing and new listings default to 3–5 days. Product Details and Checkout receive date-only estimates calculated on the server using the Pakistan calendar date. For mixed carts, Leafy uses the slowest selected product window. Checkout snapshots both the configured duration and confirmed date range onto the order, so later listing edits cannot rewrite a customer's promised estimate.
 
 ## Order lifecycle
 

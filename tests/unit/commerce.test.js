@@ -71,6 +71,7 @@ describe('commerce service', () => {
     expect(result.deliveryAmount).toBe('250.00');
     expect(result.totalAmount).toBe('751.00');
     expect(result.items[0].available).toBe(false);
+    expect(result.deliveryEstimate).toMatchObject({ minDays: 3, maxDays: 5 });
   });
 
   it('returns a conflict when checkout stock changed', async () => {
@@ -98,6 +99,12 @@ describe('commerce service', () => {
         currency: 'PKR',
         paymentMethod: 'cod',
         paymentStatus: 'pending',
+        deliveryEstimate: {
+          minDays: 3,
+          maxDays: 5,
+          startDate: '2026-11-27',
+          endDate: '2026-11-29',
+        },
       }),
     };
     const delivery = {
@@ -108,6 +115,12 @@ describe('commerce service', () => {
     expect(repository.checkout).toHaveBeenCalledWith('4', delivery);
     expect(result.paymentMethod).toBe('cod');
     expect(result.paymentStatus).toBe('pending');
+    expect(result.deliveryEstimate).toEqual({
+      minDays: 3,
+      maxDays: 5,
+      startDate: '2026-11-27',
+      endDate: '2026-11-29',
+    });
   });
 
   it('exposes COD as the only server-owned checkout method', () => {

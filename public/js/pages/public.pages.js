@@ -1,5 +1,13 @@
 import { api } from '../api.js';
-import { emptyView, errorView, escapeHtml, formatMoney, plantCard, safeImageUrl } from '../ui.js';
+import {
+  deliveryEstimateMarkup,
+  emptyView,
+  errorView,
+  escapeHtml,
+  formatMoney,
+  plantCard,
+  safeImageUrl,
+} from '../ui.js';
 
 const homeCategoryFallback = ['Indoor plants', 'Outdoor plants', 'Low-light plants', 'Easy care'];
 const SHOP_CATEGORIES = ['Easy Care', 'Indoor Plants', 'Low Light', 'Outdoor Plants', 'Seeds'];
@@ -185,6 +193,7 @@ export async function plantPage(slug) {
         <div class="product-gallery"><img src="${safeImageUrl(images[0].image_url)}" alt="${escapeHtml(images[0].alt_text)}" width="800" height="800">${images.length > 1 ? `<div class="thumbnail-row">${images.map((image) => `<img src="${safeImageUrl(image.image_url)}" alt="${escapeHtml(image.alt_text)}" loading="lazy">`).join('')}</div>` : ''}</div>
         <div class="product-copy"><p class="eyebrow">${escapeHtml(plant.category_name)} · ${escapeHtml(plant.nursery_name)}</p><h1>${escapeHtml(plant.name)}</h1><p class="product-price">${formatMoney(plant.price, plant.currency)}</p><p class="lead">${escapeHtml(plant.description)}</p>
           <div class="attribute-grid"><div><small>Space</small><strong>${escapeHtml(plant.plant_type)}</strong></div><div><small>Light</small><strong>${escapeHtml(plant.light_level.replaceAll('_', ' '))}</strong></div><div><small>Availability</small><strong>${Number(plant.stock_quantity) ? `${plant.stock_quantity} in stock` : 'Out of stock'}</strong></div><div><small>Service area</small><strong>${escapeHtml(plant.service_area)}</strong></div></div>
+          ${deliveryEstimateMarkup(plant.delivery_estimate)}
           <div class="product-actions"><button class="btn btn-primary btn-lg" data-action="cart" data-plant-id="${escapeHtml(plant.id)}" ${Number(plant.stock_quantity) ? '' : 'disabled'}>Add to cart</button><button class="btn btn-outline-dark btn-lg" data-action="wishlist" data-plant-id="${escapeHtml(plant.id)}">Save to wishlist</button></div>
           <div class="care-panels"><details open><summary>Care guidance</summary><p>${escapeHtml(plant.care_info)}</p></details><details><summary>Soil guidance</summary><p>${escapeHtml(plant.soil_info)}</p></details><p class="care-note">Care needs vary by species, climate, season and your home conditions.</p></div>
         </div>

@@ -562,6 +562,8 @@ async function handleForm(event) {
             currency: 'PKR',
             stockQuantity: Number(values.stockQuantity),
             lowStockThreshold: Number(values.lowStockThreshold),
+            deliveryMinDays: Number(values.deliveryMinDays),
+            deliveryMaxDays: Number(values.deliveryMaxDays),
             description: values.description,
             plantType: values.plantType,
             lightLevel: values.lightLevel,

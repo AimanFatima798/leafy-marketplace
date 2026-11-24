@@ -1,4 +1,8 @@
 import { calculateLineTotal, minorUnitsToDecimal } from '../lib/money.js';
+import {
+  calculateOrderDeliveryEstimate,
+  deliveryEstimateFromSnapshot,
+} from '../lib/delivery-estimate.js';
 import { assertOrderItemTransition } from '../lib/order-status.js';
 import { createOpaqueToken } from '../lib/security.js';
 
@@ -9,7 +13,8 @@ function orderNumber() {
 
 const cartSelect = `
   SELECT ci.id, ci.quantity, p.id AS plant_id, p.slug, p.name, p.price, p.currency,
-         p.stock_quantity, p.status, n.id AS nursery_id, n.name AS nursery_name,
+         p.stock_quantity, p.delivery_min_days, p.delivery_max_days, p.status,
+         n.id AS nursery_id, n.name AS nursery_name,
          n.approval_status AS nursery_status,
          (SELECT pi.image_url FROM plant_images pi WHERE pi.plant_id = p.id ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url
   FROM carts c
@@ -29,7 +34,8 @@ async function loadRequestedItems(connection, requestedItems, { lock = false } =
   const plantIds = requestedItems.map((item) => item.plantId);
   const [plants] = await connection.execute(
     `SELECT p.id AS plant_id, p.slug, p.name, p.price, p.currency, p.stock_quantity,
-            p.status, n.id AS nursery_id, n.name AS nursery_name,
+            p.delivery_min_days, p.delivery_max_days, p.status,
+            n.id AS nursery_id, n.name AS nursery_name,
             n.approval_status AS nursery_status,
             (SELECT pi.image_url FROM plant_images pi WHERE pi.plant_id = p.id ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url
      FROM plants p
@@ -65,20 +71,27 @@ async function createOrderFromItems(connection, { userId, items, delivery, guest
   const subtotal = minorUnitsToDecimal(subtotalMinorUnits);
   const deliveryAmount = minorUnitsToDecimal(DELIVERY_MINOR_UNITS);
   const total = minorUnitsToDecimal(subtotalMinorUnits + DELIVERY_MINOR_UNITS);
+  const deliveryEstimate = calculateOrderDeliveryEstimate(items);
   const number = orderNumber();
   const paymentMethod = 'cod';
   const paymentStatus = 'pending';
   const [orderResult] = await connection.execute(
     `INSERT INTO orders
        (user_id, order_number, delivery_name, phone, address_snapshot,
+        delivery_min_days_snapshot, delivery_max_days_snapshot,
+        estimated_delivery_start_date, estimated_delivery_end_date,
         subtotal_amount, delivery_amount, total_amount, payment_method, payment_status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       userId ?? null,
       number,
       delivery.name,
       delivery.phone,
       JSON.stringify(delivery.address),
+      deliveryEstimate.minDays,
+      deliveryEstimate.maxDays,
+      deliveryEstimate.startDate,
+      deliveryEstimate.endDate,
       subtotal,
       deliveryAmount,
       total,
@@ -149,6 +162,7 @@ async function createOrderFromItems(connection, { userId, items, delivery, guest
     totalAmount: total,
     paymentMethod,
     paymentStatus,
+    deliveryEstimate,
   };
 }
 
@@ -157,7 +171,7 @@ export function createCommerceRepository(database) {
     async listWishlist(userId) {
       const [rows] = await database.execute(
         `SELECT w.id, w.created_at, p.id AS plant_id, p.slug, p.name, p.price, p.currency,
-                p.stock_quantity, n.name AS nursery_name,
+                p.stock_quantity, p.delivery_min_days, p.delivery_max_days, n.name AS nursery_name,
                 (SELECT pi.image_url FROM plant_images pi WHERE pi.plant_id = p.id ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url
          FROM wishlist_items w
          INNER JOIN plants p ON p.id = w.plant_id AND p.status = 'active'
@@ -357,7 +371,9 @@ export function createCommerceRepository(database) {
         await connection.beginTransaction();
         const [existingRows] = await connection.execute(
           `SELECT o.id, o.order_number, o.subtotal_amount, o.delivery_amount, o.total_amount,
-                  o.payment_method, o.payment_status, goa.tracking_token_hash
+                  o.payment_method, o.payment_status, o.delivery_min_days_snapshot,
+                  o.delivery_max_days_snapshot, o.estimated_delivery_start_date,
+                  o.estimated_delivery_end_date, goa.tracking_token_hash
            FROM guest_order_access goa
            INNER JOIN orders o ON o.id = goa.order_id
            WHERE goa.idempotency_key = ? LIMIT 1 FOR UPDATE`,
@@ -378,6 +394,7 @@ export function createCommerceRepository(database) {
             totalAmount: String(existing.total_amount),
             paymentMethod: existing.payment_method,
             paymentStatus: existing.payment_status,
+            deliveryEstimate: deliveryEstimateFromSnapshot(existing),
             duplicate: true,
           };
         }
@@ -400,7 +417,9 @@ export function createCommerceRepository(database) {
         if (error.code === 'ER_DUP_ENTRY') {
           const [rows] = await database.execute(
             `SELECT o.id, o.order_number, o.subtotal_amount, o.delivery_amount, o.total_amount,
-                    o.payment_method, o.payment_status
+                    o.payment_method, o.payment_status, o.delivery_min_days_snapshot,
+                    o.delivery_max_days_snapshot, o.estimated_delivery_start_date,
+                    o.estimated_delivery_end_date
              FROM guest_order_access goa
              INNER JOIN orders o ON o.id = goa.order_id
              WHERE goa.idempotency_key = ? AND goa.tracking_token_hash = ? LIMIT 1`,
@@ -415,6 +434,7 @@ export function createCommerceRepository(database) {
               totalAmount: String(rows[0].total_amount),
               paymentMethod: rows[0].payment_method,
               paymentStatus: rows[0].payment_status,
+              deliveryEstimate: deliveryEstimateFromSnapshot(rows[0]),
               duplicate: true,
             };
           }
@@ -428,7 +448,9 @@ export function createCommerceRepository(database) {
     async trackGuestOrder(orderNumberValue, trackingTokenHash) {
       const [orders] = await database.execute(
         `SELECT o.id, o.order_number, o.subtotal_amount, o.delivery_amount, o.total_amount,
-                o.currency, o.payment_method, o.payment_status, o.created_at
+                o.currency, o.payment_method, o.payment_status, o.delivery_min_days_snapshot,
+                o.delivery_max_days_snapshot, o.estimated_delivery_start_date,
+                o.estimated_delivery_end_date, o.created_at
          FROM guest_order_access goa
          INNER JOIN orders o ON o.id = goa.order_id
          WHERE o.order_number = ? AND goa.tracking_token_hash = ?
@@ -443,7 +465,11 @@ export function createCommerceRepository(database) {
          WHERE oi.order_id = ? ORDER BY oi.id`,
         [orders[0].id],
       );
-      return { ...orders[0], items };
+      return {
+        ...orders[0],
+        delivery_estimate: deliveryEstimateFromSnapshot(orders[0]),
+        items,
+      };
     },
 
     async claimGuestOrder(userId, orderNumberValue, trackingTokenHash) {
@@ -585,7 +611,8 @@ export function createCommerceRepository(database) {
           : '';
       const [rows] = await database.execute(
         `SELECT o.id, o.order_number, o.total_amount, o.currency, o.payment_method,
-                o.payment_status, o.created_at,
+                o.payment_status, o.estimated_delivery_start_date,
+                o.estimated_delivery_end_date, o.created_at,
                 GROUP_CONCAT(oi.status ORDER BY oi.id) AS item_statuses,
                 SUM(oi.quantity) AS item_count
          FROM orders o
@@ -607,7 +634,9 @@ export function createCommerceRepository(database) {
     async getOrder(userId, orderId) {
       const [orders] = await database.execute(
         `SELECT id, order_number, delivery_name, phone, address_snapshot, subtotal_amount,
-                delivery_amount, total_amount, currency, payment_method, payment_status, created_at,
+                delivery_amount, total_amount, currency, payment_method, payment_status,
+                delivery_min_days_snapshot, delivery_max_days_snapshot,
+                estimated_delivery_start_date, estimated_delivery_end_date, created_at,
                 (
                   SELECT pt.gateway_transaction_reference
                   FROM payment_transactions pt
@@ -643,7 +672,12 @@ export function createCommerceRepository(database) {
          ORDER BY h.changed_at, h.id`,
         [orderId],
       );
-      return { ...orders[0], items, history };
+      return {
+        ...orders[0],
+        delivery_estimate: deliveryEstimateFromSnapshot(orders[0]),
+        items,
+        history,
+      };
     },
 
     async cancelOrder(userId, orderId) {
@@ -730,7 +764,9 @@ export function createCommerceRepository(database) {
         `SELECT oi.id, oi.order_id, oi.product_name_snapshot, oi.unit_price_snapshot,
                 oi.quantity, oi.status, oi.created_at, o.order_number,
                 o.delivery_name, o.phone, o.address_snapshot,
-                o.subtotal_amount, o.delivery_amount, o.total_amount, o.currency
+                o.subtotal_amount, o.delivery_amount, o.total_amount, o.currency,
+                o.delivery_min_days_snapshot, o.delivery_max_days_snapshot,
+                o.estimated_delivery_start_date, o.estimated_delivery_end_date
          FROM order_items oi
          INNER JOIN orders o ON o.id = oi.order_id
          WHERE oi.nursery_id = ?

@@ -1,4 +1,5 @@
 import { ApplicationError } from '../lib/application-error.js';
+import { deliveryEstimateFromSnapshot } from '../lib/delivery-estimate.js';
 import { paginationMeta } from '../lib/pagination.js';
 import { createUniqueSlug } from '../lib/slug.js';
 import { deriveOrderStatus } from '../lib/order-status.js';
@@ -143,6 +144,7 @@ export function createAdminService(repository) {
         subtotal_amount: String(order.subtotal_amount),
         delivery_amount: String(order.delivery_amount),
         total_amount: String(order.total_amount),
+        delivery_estimate: deliveryEstimateFromSnapshot(order),
         status: deriveOrderStatus(order.items.map((item) => item.status)),
         items: order.items.map((item) => ({
           ...serializeIds(item),

@@ -29,6 +29,8 @@ const plantFields = {
   price: z.coerce.number().min(0).max(100000000),
   stockQuantity: z.coerce.number().int().min(0).max(1000000),
   lowStockThreshold: z.coerce.number().int().min(0).max(1000000).default(5),
+  deliveryMinDays: z.coerce.number().int().min(1).max(60).default(3),
+  deliveryMaxDays: z.coerce.number().int().min(1).max(60).default(5),
   description: z.string().trim().min(20).max(10000),
   plantType: z.enum(['indoor', 'outdoor', 'both']),
   lightLevel: z.enum(['low', 'medium', 'bright_indirect', 'direct']),
@@ -40,18 +42,39 @@ const plantFields = {
     .max(5)
     .default([]),
 };
-const createPlantSchema = z.object({
-  ...plantFields,
-  images: z.array(uploadedImageSchema).max(5).default([]),
-  currency: z.literal('PKR').default('PKR'),
-});
+function validateDeliveryDays(value, context) {
+  const hasMinimum = value.deliveryMinDays !== undefined;
+  const hasMaximum = value.deliveryMaxDays !== undefined;
+  if (hasMinimum !== hasMaximum) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Minimum and maximum delivery days must be provided together.',
+      path: [hasMinimum ? 'deliveryMaxDays' : 'deliveryMinDays'],
+    });
+  } else if (hasMinimum && value.deliveryMaxDays < value.deliveryMinDays) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Maximum delivery days cannot be less than the minimum.',
+      path: ['deliveryMaxDays'],
+    });
+  }
+}
+
+const createPlantSchema = z
+  .object({
+    ...plantFields,
+    images: z.array(uploadedImageSchema).max(5).default([]),
+    currency: z.literal('PKR').default('PKR'),
+  })
+  .superRefine(validateDeliveryDays);
 const updatePlantSchema = z
   .object(
     Object.fromEntries(
       Object.entries(plantFields).map(([key, schema]) => [key, schema.optional()]),
     ),
   )
-  .refine((value) => Object.keys(value).length > 0, 'At least one field must be changed');
+  .refine((value) => Object.keys(value).length > 0, 'At least one field must be changed')
+  .superRefine(validateDeliveryDays);
 
 export function createNurseryRouter({ service, commerceService, operationsService, imageStorage }) {
   const router = Router();

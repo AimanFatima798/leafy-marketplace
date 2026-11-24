@@ -121,6 +121,30 @@ describe('frontend output encoding', () => {
     expect(seed).not.toMatch(/DELETE FROM plants|DELETE FROM nurseries/i);
     expect(build).toContain("process.env.SEED_SAMPLE_PLANTS_ON_BUILD === 'true'");
     expect(build).toContain("await runNodeScript('scripts/seed-sample-plants.js')");
+    expect(build).toContain("process.env.RUN_DATABASE_MIGRATIONS_ON_BUILD === 'true'");
+    expect(build).toContain("await runNodeScript('scripts/migrate.js')");
+  });
+
+  it('shows server-calculated delivery estimates on product details and checkout', async () => {
+    const [publicPages, shoppingPages, nurseryPages, styles, migration] = await Promise.all([
+      fs.readFile(new URL('../../public/js/pages/public.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/pages/shopping.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/pages/nursery.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/css/styles.css', import.meta.url), 'utf8'),
+      fs.readFile(
+        new URL('../../database/migrations/005_delivery_estimates.sql', import.meta.url),
+        'utf8',
+      ),
+    ]);
+
+    expect(publicPages).toContain('deliveryEstimateMarkup(plant.delivery_estimate)');
+    expect(shoppingPages).toContain('deliveryEstimateMarkup(cart.deliveryEstimate');
+    expect(shoppingPages).toContain('deliveryEstimateMarkup(confirmation.deliveryEstimate');
+    expect(nurseryPages).toContain('name="deliveryMinDays"');
+    expect(nurseryPages).toContain('name="deliveryMaxDays"');
+    expect(styles).toContain('.delivery-estimate');
+    expect(migration).toContain('delivery_min_days TINYINT UNSIGNED NOT NULL DEFAULT 3');
+    expect(migration).toContain('estimated_delivery_start_date DATE NULL');
   });
 
   it('keeps guest shopping data minimal and removes shopping from customer navigation', async () => {

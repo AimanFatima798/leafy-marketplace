@@ -1,6 +1,7 @@
 import { api } from '../api.js';
 import {
   dashboardLayout,
+  deliveryEstimateMarkup,
   emptyView,
   escapeHtml,
   formatDate,
@@ -113,6 +114,8 @@ function plantForm({ categories, configuration, plant }) {
       <label>Price (PKR)<input name="price" type="number" min="0" step="0.01" required value="${value('price')}"></label>
       <label>Stock quantity<input name="stockQuantity" type="number" min="0" required value="${value('stock_quantity')}"></label>
       <label>Low-stock alert<input name="lowStockThreshold" type="number" min="0" required value="${value('low_stock_threshold', 5)}"></label>
+      <label>Minimum delivery days<input name="deliveryMinDays" type="number" min="1" max="60" required value="${value('delivery_min_days', 3)}"><small>Calendar days from order placement</small></label>
+      <label>Maximum delivery days<input name="deliveryMaxDays" type="number" min="1" max="60" required value="${value('delivery_max_days', 5)}"><small>Must be equal to or greater than minimum</small></label>
       <label>Listing status<select name="status" ${suspended ? 'disabled' : ''}>${option('draft', 'Draft', currentStatus)}${option('active', 'Published', currentStatus)}${option('archived', 'Archived', currentStatus)}${suspended ? option('suspended', 'Suspended by admin', currentStatus) : ''}</select></label>
       <label>Plant type<select name="plantType">${option('indoor', 'Indoor', plant?.plant_type ?? 'indoor')}${option('outdoor', 'Outdoor', plant?.plant_type)}${option('both', 'Both', plant?.plant_type)}</select></label>
       <label>Light level<select name="lightLevel">${option('low', 'Low', plant?.light_level ?? 'low')}${option('medium', 'Medium', plant?.light_level)}${option('bright_indirect', 'Bright indirect', plant?.light_level)}${option('direct', 'Direct', plant?.light_level)}</select></label>
@@ -160,7 +163,7 @@ export async function nurseryOrdersPage(url) {
     html: layout(
       'Order fulfilment',
       '/nursery/orders',
-      `${fulfilmentFilterNavigation(view)}<div class="results-toolbar"><p>${meta.total} ${view === 'all' ? '' : `${view} `}order item${meta.total === 1 ? '' : 's'}</p></div>${data.length ? `<section class="dashboard-card">${data.map((item) => `<article class="fulfilment-item"><div><p class="eyebrow">${escapeHtml(item.order_number)}</p><h2>${escapeHtml(item.product_name_snapshot)} × ${item.quantity}</h2><p>${escapeHtml(item.delivery_name)} · ${escapeHtml(item.address_snapshot.city)}</p><small>${formatDate(item.created_at, { time: true })}</small><dl class="fulfilment-totals"><div><dt>Products subtotal</dt><dd>${formatMoney(item.subtotal_amount, item.currency)}</dd></div><div><dt>Delivery charges</dt><dd>${formatMoney(item.delivery_amount, item.currency)}</dd></div><div><dt>Grand total</dt><dd>${formatMoney(item.total_amount, item.currency)}</dd></div></dl></div><div>${statusChip(item.status === 'packed' ? 'processing' : item.status)}${nextStatusControl(item)}</div></article>`).join('')}</section>` : emptyView(`No ${view === 'all' ? '' : `${view} `}order items`, 'Order items will move here automatically when their fulfilment status changes.')}`,
+      `${fulfilmentFilterNavigation(view)}<div class="results-toolbar"><p>${meta.total} ${view === 'all' ? '' : `${view} `}order item${meta.total === 1 ? '' : 's'}</p></div>${data.length ? `<section class="dashboard-card">${data.map((item) => `<article class="fulfilment-item"><div><p class="eyebrow">${escapeHtml(item.order_number)}</p><h2>${escapeHtml(item.product_name_snapshot)} × ${item.quantity}</h2><p>${escapeHtml(item.delivery_name)} · ${escapeHtml(item.address_snapshot.city)}</p><small>${formatDate(item.created_at, { time: true })}</small>${deliveryEstimateMarkup(item.delivery_estimate, { compact: true })}<dl class="fulfilment-totals"><div><dt>Products subtotal</dt><dd>${formatMoney(item.subtotal_amount, item.currency)}</dd></div><div><dt>Delivery charges</dt><dd>${formatMoney(item.delivery_amount, item.currency)}</dd></div><div><dt>Grand total</dt><dd>${formatMoney(item.total_amount, item.currency)}</dd></div></dl></div><div>${statusChip(item.status === 'packed' ? 'processing' : item.status)}${nextStatusControl(item)}</div></article>`).join('')}</section>` : emptyView(`No ${view === 'all' ? '' : `${view} `}order items`, 'Order items will move here automatically when their fulfilment status changes.')}`,
     ),
   };
 }

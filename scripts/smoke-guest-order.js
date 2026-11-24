@@ -46,6 +46,9 @@ try {
   if (tracked.payment_status !== 'pending' || tracked.items[0]?.status !== 'pending') {
     throw new Error('The guest order did not enter the expected pending state.');
   }
+  if (!order.deliveryEstimate || !tracked.delivery_estimate) {
+    throw new Error('The guest order did not persist its estimated delivery window.');
+  }
 
   const [orderItems] = await database.execute(
     'SELECT id FROM order_items WHERE order_id = ? AND nursery_id = ? LIMIT 1',
@@ -79,6 +82,7 @@ try {
     `${JSON.stringify({
       orderNumber: order.orderNumber,
       guestTrackingVerified: true,
+      deliveryEstimateVerified: true,
       nurseryFulfilmentVerified: true,
       inventoryRestored: true,
       finalStatus: 'cancelled',

@@ -1,4 +1,8 @@
 import { ApplicationError } from '../lib/application-error.js';
+import {
+  calculateOrderDeliveryEstimate,
+  deliveryEstimateFromSnapshot,
+} from '../lib/delivery-estimate.js';
 import { calculateLineTotal, decimalToMinorUnits, minorUnitsToDecimal } from '../lib/money.js';
 import { deriveOrderStatus } from '../lib/order-status.js';
 import { paginationMeta } from '../lib/pagination.js';
@@ -23,6 +27,8 @@ function cartResponse(items) {
       price: String(item.price),
       quantity: Number(item.quantity),
       stock_quantity: Number(item.stock_quantity),
+      delivery_min_days: Number(item.delivery_min_days),
+      delivery_max_days: Number(item.delivery_max_days),
       available:
         item.status === 'active' &&
         item.nursery_status === 'approved' &&
@@ -36,6 +42,7 @@ function cartResponse(items) {
     deliveryAmount: minorUnitsToDecimal(delivery),
     totalAmount: minorUnitsToDecimal(subtotal + delivery),
     currency: 'PKR',
+    deliveryEstimate: calculateOrderDeliveryEstimate(serialized),
   };
 }
 
@@ -101,6 +108,7 @@ function orderResult(result) {
     totalAmount: result.totalAmount,
     paymentMethod: result.paymentMethod,
     paymentStatus: result.paymentStatus,
+    deliveryEstimate: result.deliveryEstimate,
     duplicate: Boolean(result.duplicate),
   };
 }
@@ -289,6 +297,7 @@ export function createCommerceService(repository) {
           ...identifiers(item),
           unit_price_snapshot: String(item.unit_price_snapshot),
           quantity: Number(item.quantity),
+          delivery_estimate: deliveryEstimateFromSnapshot(item),
         })),
         meta: paginationMeta({ ...pagination, total: result.total }),
       };

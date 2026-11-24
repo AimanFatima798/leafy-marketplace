@@ -244,7 +244,56 @@ describe('catalogue, nursery and admin route boundaries', () => {
       .set('X-CSRF-Token', token)
       .send({ ...basePlant, images: [{ id: '9', altText: 'Another listing image' }] });
     expect(retained.status).toBe(422);
+
+    const invalidDeliveryWindow = await agent
+      .post('/api/v1/nursery/plants')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', token)
+      .send({ ...basePlant, deliveryMinDays: 8, deliveryMaxDays: 3, images: [] });
+    expect(invalidDeliveryWindow.status).toBe(422);
     expect(nurseryService.createPlant).not.toHaveBeenCalled();
+  });
+
+  it('accepts a nursery delivery window and passes only validated values', async () => {
+    const identity = {
+      id: 7,
+      name: 'Owner',
+      email: 'owner@example.com',
+      role: 'nursery_owner',
+      status: 'active',
+      nursery_id: 3,
+      nursery_status: 'approved',
+    };
+    const { app, nurseryService } = createContext(identity);
+    const agent = request.agent(app);
+    const token = await signIn(agent);
+    const response = await agent
+      .post('/api/v1/nursery/plants')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', token)
+      .send({
+        categoryId: '1',
+        name: 'Delivery Fern',
+        price: 900,
+        currency: 'PKR',
+        stockQuantity: 5,
+        lowStockThreshold: 1,
+        deliveryMinDays: 4,
+        deliveryMaxDays: 7,
+        description: 'A healthy green fern for shaded indoor spaces.',
+        plantType: 'indoor',
+        lightLevel: 'low',
+        soilInfo: 'Moist, draining soil',
+        careInfo: 'Water when the surface begins to dry.',
+        status: 'active',
+        images: [],
+      });
+
+    expect(response.status).toBe(201);
+    expect(nurseryService.createPlant).toHaveBeenCalledWith(
+      '3',
+      expect.objectContaining({ deliveryMinDays: 4, deliveryMaxDays: 7 }),
+    );
   });
 
   it('blocks non-admin users from admin reports', async () => {

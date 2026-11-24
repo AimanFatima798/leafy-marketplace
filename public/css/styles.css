@@ -1178,6 +1178,49 @@ fieldset small {
   margin-bottom: 2rem;
 }
 
+.delivery-estimate {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin: 1rem 0 1.25rem;
+  padding: 1rem 1.1rem;
+  color: var(--leafy-green-dark);
+  background: var(--leafy-white);
+  background: color-mix(in srgb, var(--leafy-sage) 18%, var(--leafy-white));
+  border: 1px solid var(--leafy-border);
+  border-radius: 0.9rem;
+}
+
+.delivery-estimate-icon {
+  width: 2rem;
+  min-width: 2rem;
+  fill: none;
+  stroke: var(--leafy-green);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.delivery-estimate strong,
+.delivery-estimate span {
+  display: block;
+}
+
+.delivery-estimate strong {
+  margin-bottom: 0.2rem;
+  font-size: 1rem;
+}
+
+.delivery-estimate span {
+  color: var(--leafy-muted);
+  font-size: 0.9rem;
+}
+
+.delivery-estimate-compact {
+  margin-block: 0.9rem;
+  padding: 0.85rem;
+}
+
 .care-panels details {
   padding: 1rem 0;
   border-top: 1px solid var(--leafy-border);
@@ -2331,6 +2374,11 @@ dd,
   .product-actions {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .delivery-estimate {
+    align-items: flex-start;
+    padding: 0.9rem;
   }
 
   .auth-visual {

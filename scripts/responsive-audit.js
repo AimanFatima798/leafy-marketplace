@@ -319,6 +319,17 @@ const layoutAuditExpression = `(() => {
       hasCodCard: Boolean(checkoutForm.querySelector('.cod-payment-card')),
     };
   })() : null;
+  const deliveryEstimate = document.querySelector('.delivery-estimate');
+  const deliveryEstimateLayout = deliveryEstimate ? (() => {
+    const bounds = deliveryEstimate.getBoundingClientRect();
+    const productActions = document.querySelector('.product-copy .product-actions');
+    const actionBounds = productActions?.getBoundingClientRect();
+    return {
+      withinViewport: bounds.left >= -1 && bounds.right <= viewportWidth + 1,
+      contentFits: deliveryEstimate.scrollWidth <= deliveryEstimate.clientWidth + 1,
+      beforeProductActions: !actionBounds || bounds.bottom <= actionBounds.top + 1,
+    };
+  })() : null;
   const shopLayout = location.pathname === '/shop' ? (() => {
     const cards = [...document.querySelectorAll('.shop-results .plant-card')];
     const firstRowTop = cards.length ? Math.min(...cards.map((card) => card.getBoundingClientRect().top)) : null;
@@ -350,6 +361,7 @@ const layoutAuditExpression = `(() => {
     tableContainers,
     heroSearchLayout,
     checkoutLayout,
+    deliveryEstimateLayout,
     shopLayout,
     dashboardMenuVisible: menuToggle ? getComputedStyle(menuToggle).display !== 'none' : null,
     errorMessage: document.querySelector('.alert-danger')?.textContent.trim() || null,
@@ -504,6 +516,9 @@ async function auditRoute(client, baseUrl, route, viewport, screenshotDirectory,
     result.checkoutLayout?.spacingPassed === false ||
     result.checkoutLayout?.hasPaymentRadio === true ||
     result.checkoutLayout?.hasCodCard === false ||
+    result.deliveryEstimateLayout?.withinViewport === false ||
+    result.deliveryEstimateLayout?.contentFits === false ||
+    result.deliveryEstimateLayout?.beforeProductActions === false ||
     (result.shopLayout &&
       (result.shopLayout.columns !== result.shopLayout.expectedColumns ||
         !result.shopLayout.panelInitiallyClosed ||
@@ -594,9 +609,18 @@ async function main() {
     .map((route) => route.trim())
     .filter(Boolean);
   if (requestedRoutes.length) {
+    const knownRoutes = new Set(Object.values(routeGroups).flat());
     for (const [role, routes] of Object.entries(routeGroups)) {
       routeGroups[role] = routes.filter((route) => requestedRoutes.includes(route));
     }
+    routeGroups.public.push(
+      ...requestedRoutes.filter(
+        (route) =>
+          route.startsWith('/') &&
+          !knownRoutes.has(route) &&
+          !/^\/(?:customer|nursery|admin)(?:\/|$)/.test(route),
+      ),
+    );
   }
   if (!['http:', 'https:'].includes(baseUrl.protocol))
     throw new Error('Invalid audit URL protocol.');
@@ -733,6 +757,9 @@ async function main() {
         result.checkoutLayout?.spacingPassed === false ||
         result.checkoutLayout?.hasPaymentRadio === true ||
         result.checkoutLayout?.hasCodCard === false ||
+        result.deliveryEstimateLayout?.withinViewport === false ||
+        result.deliveryEstimateLayout?.contentFits === false ||
+        result.deliveryEstimateLayout?.beforeProductActions === false ||
         (result.shopLayout &&
           (result.shopLayout.columns !== result.shopLayout.expectedColumns ||
             !result.shopLayout.panelInitiallyClosed ||

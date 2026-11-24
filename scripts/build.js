@@ -20,6 +20,10 @@ function runNodeScript(script) {
   });
 }
 
+if (process.env.RUN_DATABASE_MIGRATIONS_ON_BUILD === 'true') {
+  await runNodeScript('scripts/migrate.js');
+}
+
 if (process.env.SEED_SAMPLE_PLANTS_ON_BUILD === 'true') {
   await runNodeScript('scripts/seed-sample-plants.js');
 }

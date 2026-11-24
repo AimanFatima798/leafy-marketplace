@@ -62,7 +62,8 @@ export function createNurseryRepository(database) {
     async listPlants(nurseryId, pagination) {
       const [rows] = await database.execute(
         `SELECT p.id, p.slug, p.name, p.price, p.currency, p.stock_quantity,
-                p.low_stock_threshold, p.plant_type, p.light_level, p.status,
+                p.low_stock_threshold, p.delivery_min_days, p.delivery_max_days,
+                p.plant_type, p.light_level, p.status,
                 p.is_featured, p.created_at, p.updated_at,
                 c.id AS category_id, c.name AS category_name,
                 (SELECT pi.image_url FROM plant_images pi WHERE pi.plant_id = p.id ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url
@@ -83,7 +84,8 @@ export function createNurseryRepository(database) {
     async findOwnedPlant(nurseryId, plantId, connection = database) {
       const [rows] = await connection.execute(
         `SELECT id, nursery_id, category_id, slug, name, price, currency, stock_quantity,
-                low_stock_threshold, description, plant_type, light_level, soil_info,
+                low_stock_threshold, delivery_min_days, delivery_max_days,
+                description, plant_type, light_level, soil_info,
                 care_info, status, is_featured, created_at, updated_at
          FROM plants
          WHERE id = ? AND nursery_id = ?
@@ -114,9 +116,9 @@ export function createNurseryRepository(database) {
         const [result] = await connection.execute(
           `INSERT INTO plants
              (nursery_id, category_id, slug, name, price, currency, stock_quantity,
-              low_stock_threshold, description, plant_type, light_level, soil_info,
-              care_info, status)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              low_stock_threshold, delivery_min_days, delivery_max_days, description,
+              plant_type, light_level, soil_info, care_info, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             nurseryId,
             plant.categoryId,
@@ -126,6 +128,8 @@ export function createNurseryRepository(database) {
             plant.currency,
             plant.stockQuantity,
             plant.lowStockThreshold,
+            plant.deliveryMinDays,
+            plant.deliveryMaxDays,
             plant.description,
             plant.plantType,
             plant.lightLevel,
@@ -155,6 +159,8 @@ export function createNurseryRepository(database) {
         price: 'price',
         stockQuantity: 'stock_quantity',
         lowStockThreshold: 'low_stock_threshold',
+        deliveryMinDays: 'delivery_min_days',
+        deliveryMaxDays: 'delivery_max_days',
         description: 'description',
         plantType: 'plant_type',
         lightLevel: 'light_level',

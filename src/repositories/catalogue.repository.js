@@ -72,6 +72,8 @@ export function createCatalogueRepository(database) {
            p.price,
            p.currency,
            p.stock_quantity,
+           p.delivery_min_days,
+           p.delivery_max_days,
            p.plant_type,
            p.light_level,
            p.description,
@@ -113,6 +115,7 @@ export function createCatalogueRepository(database) {
         `SELECT
            p.id, p.slug, p.name, p.price, p.currency, p.stock_quantity, p.description,
            p.plant_type, p.light_level, p.soil_info, p.care_info,
+           p.delivery_min_days, p.delivery_max_days,
            c.id AS category_id, c.name AS category_name, c.slug AS category_slug,
            n.id AS nursery_id, n.name AS nursery_name, n.slug AS nursery_slug,
            n.description AS nursery_description, n.service_area
