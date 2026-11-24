@@ -410,6 +410,20 @@ function setSubmitting(form, submitting) {
   }
 }
 
+function syncProductQuantity(input, requestedValue = input?.value) {
+  if (!input) return 1;
+  const maximum = Number(input.max) || 100;
+  const parsedValue = Number(requestedValue);
+  const quantity = Math.min(maximum, Math.max(1, Number.isInteger(parsedValue) ? parsedValue : 1));
+  input.value = String(quantity);
+  const control = input.closest('[data-product-quantity]');
+  const decreaseButton = control?.querySelector('[data-action="product-quantity-decrease"]');
+  const increaseButton = control?.querySelector('[data-action="product-quantity-increase"]');
+  if (decreaseButton) decreaseButton.disabled = quantity <= 1;
+  if (increaseButton) increaseButton.disabled = quantity >= maximum;
+  return quantity;
+}
+
 async function handleForm(event) {
   const form = event.target.closest('form[data-form]');
   if (!form) return;
@@ -730,16 +744,28 @@ async function handleAction(event) {
       setCartDrawer(false);
       return;
     }
+    if (['product-quantity-increase', 'product-quantity-decrease'].includes(action)) {
+      const input = button
+        .closest('[data-product-quantity]')
+        ?.querySelector('.product-quantity-input');
+      const adjustment = action === 'product-quantity-increase' ? 1 : -1;
+      syncProductQuantity(input, Number(input?.value) + adjustment);
+      return;
+    }
     if (action === 'cart') {
+      const quantityInput = button.dataset.quantityInput
+        ? document.getElementById(button.dataset.quantityInput)
+        : null;
+      const quantity = syncProductQuantity(quantityInput);
       if (usesAccountShopping()) {
         await api('/cart/items', {
           method: 'POST',
-          body: { plantId: button.dataset.plantId, quantity: 1 },
+          body: { plantId: button.dataset.plantId, quantity },
         });
-      } else addGuestCartItem(button.dataset.plantId);
+      } else addGuestCartItem(button.dataset.plantId, quantity);
       await updateShoppingBadges();
       if (cartDrawer?.classList.contains('open')) await refreshCartDrawer();
-      toast('Added to your cart.');
+      toast(`${quantity} ${quantity === 1 ? 'plant' : 'plants'} added to your cart.`);
       return;
     }
     if (action === 'wishlist') {
@@ -904,6 +930,10 @@ document.addEventListener('submit', (event) => {
 
 document.addEventListener('change', (event) => {
   if (handlePlantImageChange(event)) return;
+  if (event.target.matches('.product-quantity-input')) {
+    syncProductQuantity(event.target);
+    return;
+  }
   const fulfilmentSelect = event.target.closest(
     'form[data-form="fulfilment"] select[name="status"]',
   );

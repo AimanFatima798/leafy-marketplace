@@ -186,6 +186,9 @@ function pagination(meta, query) {
 export async function plantPage(slug) {
   try {
     const { data: plant } = await api(`/plants/${encodeURIComponent(slug)}`);
+    const stockQuantity = Number(plant.stock_quantity);
+    const maximumCartQuantity = Math.min(stockQuantity, 100);
+    const quantityInputId = `product-quantity-${plant.id}`;
     const images = plant.images?.length
       ? plant.images
       : [{ image_url: '/images/fern.webp', alt_text: plant.name }];
@@ -194,9 +197,9 @@ export async function plantPage(slug) {
       html: `<section class="container section product-detail">
         <div class="product-gallery"><img src="${safeImageUrl(images[0].image_url)}" alt="${escapeHtml(images[0].alt_text)}" width="800" height="800">${images.length > 1 ? `<div class="thumbnail-row">${images.map((image) => `<img src="${safeImageUrl(image.image_url)}" alt="${escapeHtml(image.alt_text)}" loading="lazy">`).join('')}</div>` : ''}</div>
         <div class="product-copy"><p class="eyebrow">${escapeHtml(plant.category_name)} · ${escapeHtml(plant.nursery_name)}</p><h1>${escapeHtml(plant.name)}</h1><p class="product-price">${formatMoney(plant.price, plant.currency)}</p><p class="lead">${escapeHtml(plant.description)}</p>
-          <div class="attribute-grid"><div><small>Space</small><strong>${escapeHtml(plant.plant_type)}</strong></div><div><small>Light</small><strong>${escapeHtml(plant.light_level.replaceAll('_', ' '))}</strong></div><div><small>Availability</small><strong>${Number(plant.stock_quantity) ? `${plant.stock_quantity} in stock` : 'Out of stock'}</strong></div><div><small>Service area</small><strong>${escapeHtml(plant.service_area)}</strong></div></div>
+          <div class="attribute-grid"><div><small>Space</small><strong>${escapeHtml(plant.plant_type)}</strong></div><div><small>Light</small><strong>${escapeHtml(plant.light_level.replaceAll('_', ' '))}</strong></div><div><small>Availability</small><strong>${stockQuantity ? `${plant.stock_quantity} in stock` : 'Out of stock'}</strong></div><div><small>Service area</small><strong>${escapeHtml(plant.service_area)}</strong></div></div>
           ${deliveryEstimateMarkup(plant.delivery_estimate)}
-          <div class="product-actions"><button class="btn btn-primary btn-lg" data-action="cart" data-plant-id="${escapeHtml(plant.id)}" ${Number(plant.stock_quantity) ? '' : 'disabled'}>Add to cart</button>${wishlistButton(plant, { withLabel: true })}</div>
+          <div class="product-purchase">${stockQuantity ? `<div class="product-quantity"><label for="${quantityInputId}">Quantity</label><div class="quantity-control" data-product-quantity><button type="button" data-action="product-quantity-decrease" aria-label="Decrease quantity" aria-controls="${quantityInputId}" disabled>−</button><input id="${quantityInputId}" class="product-quantity-input" type="number" min="1" max="${maximumCartQuantity}" step="1" value="1" inputmode="numeric" aria-describedby="${quantityInputId}-hint"><button type="button" data-action="product-quantity-increase" aria-label="Increase quantity" aria-controls="${quantityInputId}" ${maximumCartQuantity === 1 ? 'disabled' : ''}>+</button></div><small id="${quantityInputId}-hint">Maximum ${maximumCartQuantity} per cart addition</small></div>` : ''}<div class="product-actions"><button class="btn btn-primary btn-lg" type="button" data-action="cart" data-plant-id="${escapeHtml(plant.id)}" ${stockQuantity ? `data-quantity-input="${quantityInputId}"` : 'disabled'}>Add to cart</button>${wishlistButton(plant, { withLabel: true })}</div></div>
           <div class="care-panels"><details open><summary>Care guidance</summary><p>${escapeHtml(plant.care_info)}</p></details><details><summary>Soil guidance</summary><p>${escapeHtml(plant.soil_info)}</p></details><p class="care-note">Care needs vary by species, climate, season and your home conditions.</p></div>
         </div>
       </section>`,

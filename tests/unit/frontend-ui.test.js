@@ -109,6 +109,21 @@ describe('frontend output encoding', () => {
     expect(app).toContain('select.value = select.dataset.currentStatus');
   });
 
+  it('adds the selected stock-aware product quantity to registered and guest carts', async () => {
+    const [pages, app] = await Promise.all([
+      fs.readFile(new URL('../../public/js/pages/public.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
+    ]);
+
+    expect(pages).toContain('data-product-quantity');
+    expect(pages).toContain('data-action="product-quantity-decrease"');
+    expect(pages).toContain('data-action="product-quantity-increase"');
+    expect(pages).toContain('Math.min(stockQuantity, 100)');
+    expect(app).toContain('function syncProductQuantity');
+    expect(app).toContain('body: { plantId: button.dataset.plantId, quantity }');
+    expect(app).toContain('addGuestCartItem(button.dataset.plantId, quantity)');
+  });
+
   it('keeps wishlist and cart content directly below their shopping headings', async () => {
     const styles = await fs.readFile(
       new URL('../../public/css/styles.css', import.meta.url),
