@@ -403,6 +403,11 @@ function setSubmitting(form, submitting) {
   form.querySelectorAll('button[type="submit"], button:not([type])').forEach((button) => {
     button.disabled = submitting;
   });
+  if (form.dataset.form === 'fulfilment') {
+    const select = form.querySelector('select[name="status"]');
+    if (select) select.disabled = submitting;
+    form.toggleAttribute('aria-busy', submitting);
+  }
 }
 
 async function handleForm(event) {
@@ -410,9 +415,9 @@ async function handleForm(event) {
   if (!form) return;
   event.preventDefault();
   if (!form.reportValidity()) return;
+  const values = formValues(form);
   setSubmitting(form, true);
   feedback(form, '');
-  const values = formValues(form);
   try {
     switch (form.dataset.form) {
       case 'login': {
@@ -670,6 +675,10 @@ async function handleForm(event) {
         break;
     }
   } catch (error) {
+    if (form.dataset.form === 'fulfilment') {
+      const select = form.querySelector('select[name="status"]');
+      if (select?.dataset.currentStatus) select.value = select.dataset.currentStatus;
+    }
     feedback(form, formError(error));
   } finally {
     setSubmitting(form, false);
@@ -895,6 +904,15 @@ document.addEventListener('submit', (event) => {
 
 document.addEventListener('change', (event) => {
   if (handlePlantImageChange(event)) return;
+  const fulfilmentSelect = event.target.closest(
+    'form[data-form="fulfilment"] select[name="status"]',
+  );
+  if (fulfilmentSelect) {
+    if (fulfilmentSelect.value !== fulfilmentSelect.dataset.currentStatus) {
+      fulfilmentSelect.form.requestSubmit();
+    }
+    return;
+  }
   const form = event.target.closest('form[data-navigation-form]');
   if (form && form.dataset.shopFilterForm === undefined && event.target.matches('select')) {
     form.requestSubmit();

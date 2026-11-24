@@ -163,7 +163,7 @@ export async function nurseryOrdersPage(url) {
     html: layout(
       'Order fulfilment',
       '/nursery/orders',
-      `${fulfilmentFilterNavigation(view)}<div class="results-toolbar"><p>${meta.total} ${view === 'all' ? '' : `${view} `}order item${meta.total === 1 ? '' : 's'}</p></div>${data.length ? `<section class="dashboard-card">${data.map((item) => `<article class="fulfilment-item"><div><p class="eyebrow">${escapeHtml(item.order_number)}</p><h2>${escapeHtml(item.product_name_snapshot)} × ${item.quantity}</h2><p>${escapeHtml(item.delivery_name)} · ${escapeHtml(item.address_snapshot.city)}</p><small>${formatDate(item.created_at, { time: true })}</small>${deliveryEstimateMarkup(item.delivery_estimate, { compact: true })}<dl class="fulfilment-totals"><div><dt>Products subtotal</dt><dd>${formatMoney(item.subtotal_amount, item.currency)}</dd></div><div><dt>Delivery charges</dt><dd>${formatMoney(item.delivery_amount, item.currency)}</dd></div><div><dt>Grand total</dt><dd>${formatMoney(item.total_amount, item.currency)}</dd></div></dl></div><div>${statusChip(item.status === 'packed' ? 'processing' : item.status)}${nextStatusControl(item)}</div></article>`).join('')}</section>` : emptyView(`No ${view === 'all' ? '' : `${view} `}order items`, 'Order items will move here automatically when their fulfilment status changes.')}`,
+      `${fulfilmentFilterNavigation(view)}<div class="results-toolbar"><p>${meta.total} ${view === 'all' ? '' : `${view} `}order item${meta.total === 1 ? '' : 's'}</p></div>${data.length ? `<section class="dashboard-card">${data.map((item) => `<article class="fulfilment-item"><div><p class="eyebrow">${escapeHtml(item.order_number)}</p><h2>${escapeHtml(item.product_name_snapshot)} × ${item.quantity}</h2><p>${escapeHtml(item.delivery_name)} · ${escapeHtml(item.address_snapshot.city)}</p><small>${formatDate(item.created_at, { time: true })}</small>${deliveryEstimateMarkup(item.delivery_estimate, { compact: true })}<dl class="fulfilment-totals"><div><dt>Products subtotal</dt><dd>${formatMoney(item.subtotal_amount, item.currency)}</dd></div><div><dt>Delivery charges</dt><dd>${formatMoney(item.delivery_amount, item.currency)}</dd></div><div><dt>Grand total</dt><dd>${formatMoney(item.total_amount, item.currency)}</dd></div></dl></div><div>${fulfilmentStatusControl(item)}</div></article>`).join('')}</section>` : emptyView(`No ${view === 'all' ? '' : `${view} `}order items`, 'Order items will move here automatically when their fulfilment status changes.')}`,
     ),
   };
 }
@@ -178,15 +178,28 @@ function fulfilmentFilterNavigation(activeView) {
   return `<nav class="order-filter-nav" aria-label="Fulfilment filters">${filters.map(([view, label]) => `<a href="/nursery/orders?view=${view}" data-link ${view === activeView ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
 }
 
-function nextStatusControl(item) {
+function fulfilmentStatusControl(item) {
   const options = {
     pending: ['confirmed', 'cancelled'],
     confirmed: ['packed', 'cancelled'],
     packed: ['shipped'],
     shipped: ['delivered'],
   }[item.status];
-  if (!options) return '';
-  return `<form class="inline-form" data-form="fulfilment" data-item-id="${item.id}"><select name="status">${options.map((value) => `<option value="${value}">${value}</option>`).join('')}</select><button class="btn btn-sm btn-primary" type="submit">Update</button><div class="form-feedback" aria-live="polite"></div></form>`;
+  if (!options) return statusChip(item.status);
+
+  const labels = {
+    pending: 'Pending',
+    confirmed: 'Confirmed',
+    packed: 'Processing',
+    shipped: 'Shipped',
+    delivered: 'Delivered',
+    cancelled: 'Cancelled',
+  };
+  const selectId = `fulfilment-status-${item.id}`;
+  const feedbackId = `${selectId}-feedback`;
+  const statuses = [item.status, ...options];
+
+  return `<form class="inline-form fulfilment-status-form" data-form="fulfilment" data-item-id="${item.id}"><label class="visually-hidden" for="${selectId}">Status for ${escapeHtml(item.order_number)}</label><select id="${selectId}" name="status" data-current-status="${escapeHtml(item.status)}" aria-describedby="${feedbackId}">${statuses.map((value) => `<option value="${value}" ${value === item.status ? 'selected' : ''}>${labels[value]}</option>`).join('')}</select><div class="form-feedback" id="${feedbackId}" aria-live="polite"></div></form>`;
 }
 
 export async function nurseryReportsPage(url) {

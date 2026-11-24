@@ -2255,6 +2255,16 @@ dd,
   padding-bottom: 0.35rem;
 }
 
+.fulfilment-status-form {
+  min-width: 10.5rem;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.fulfilment-status-form .form-feedback:empty {
+  display: none;
+}
+
 .order-history {
   margin-top: 1.5rem;
 }

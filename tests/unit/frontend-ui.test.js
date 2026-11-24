@@ -91,6 +91,20 @@ describe('frontend output encoding', () => {
     expect(routes).not.toMatch(/z\.enum\(\[['"]cod['"],\s*['"]card['"]\]\)/);
   });
 
+  it('auto-updates nursery fulfilment from one accessible status dropdown', async () => {
+    const [pages, app] = await Promise.all([
+      fs.readFile(new URL('../../public/js/pages/nursery.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
+    ]);
+
+    expect(pages).toContain('class="inline-form fulfilment-status-form"');
+    expect(pages).toContain('data-current-status=');
+    expect(pages).toContain("packed: 'Processing'");
+    expect(pages).not.toContain('type="submit">Update</button>');
+    expect(app).toContain('fulfilmentSelect.form.requestSubmit()');
+    expect(app).toContain('select.value = select.dataset.currentStatus');
+  });
+
   it('keeps wishlist and cart content directly below their shopping headings', async () => {
     const styles = await fs.readFile(
       new URL('../../public/css/styles.css', import.meta.url),
