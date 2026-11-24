@@ -1,13 +1,17 @@
 import { ApplicationError } from './application-error.js';
 
 const ALLOWED_TRANSITIONS = {
-  pending: new Set(['confirmed', 'cancelled']),
-  confirmed: new Set(['packed', 'cancelled']),
-  packed: new Set(['shipped']),
+  pending: new Set(['confirmed', 'packed', 'shipped', 'delivered', 'cancelled']),
+  confirmed: new Set(['packed', 'shipped', 'delivered', 'cancelled']),
+  packed: new Set(['shipped', 'delivered']),
   shipped: new Set(['delivered']),
   delivered: new Set(),
   cancelled: new Set(),
 };
+
+export function allowedOrderItemTransitions(currentStatus) {
+  return [...(ALLOWED_TRANSITIONS[currentStatus] ?? [])];
+}
 
 export function assertOrderItemTransition(currentStatus, nextStatus) {
   if (!ALLOWED_TRANSITIONS[currentStatus]?.has(nextStatus)) {

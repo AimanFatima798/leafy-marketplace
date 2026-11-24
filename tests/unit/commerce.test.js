@@ -4,7 +4,11 @@ import {
   decimalToMinorUnits,
   minorUnitsToDecimal,
 } from '../../src/lib/money.js';
-import { assertOrderItemTransition, deriveOrderStatus } from '../../src/lib/order-status.js';
+import {
+  allowedOrderItemTransitions,
+  assertOrderItemTransition,
+  deriveOrderStatus,
+} from '../../src/lib/order-status.js';
 import { createCommerceService } from '../../src/services/commerce.service.js';
 
 describe('money calculations', () => {
@@ -23,17 +27,21 @@ describe('money calculations', () => {
 describe('order state machine', () => {
   it.each([
     ['pending', 'confirmed'],
+    ['pending', 'delivered'],
     ['pending', 'cancelled'],
     ['confirmed', 'packed'],
+    ['confirmed', 'shipped'],
+    ['confirmed', 'delivered'],
     ['packed', 'shipped'],
+    ['packed', 'delivered'],
     ['shipped', 'delivered'],
   ])('allows %s to transition to %s', (current, next) => {
     expect(() => assertOrderItemTransition(current, next)).not.toThrow();
   });
 
   it.each([
-    ['pending', 'delivered'],
     ['packed', 'cancelled'],
+    ['packed', 'confirmed'],
     ['delivered', 'shipped'],
     ['cancelled', 'confirmed'],
     ['confirmed', 'confirmed'],
@@ -41,6 +49,16 @@ describe('order state machine', () => {
     expect(() => assertOrderItemTransition(current, next)).toThrow(
       expect.objectContaining({ code: 'INVALID_ORDER_STATUS_TRANSITION', status: 409 }),
     );
+  });
+
+  it('exposes the same forward transitions used by the nursery status dropdown', () => {
+    expect(allowedOrderItemTransitions('confirmed')).toEqual([
+      'packed',
+      'shipped',
+      'delivered',
+      'cancelled',
+    ]);
+    expect(allowedOrderItemTransitions('cancelled')).toEqual([]);
   });
 
   it('derives a useful overall order status from item states', () => {

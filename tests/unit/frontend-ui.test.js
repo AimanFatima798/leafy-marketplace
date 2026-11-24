@@ -100,6 +100,10 @@ describe('frontend output encoding', () => {
     expect(pages).toContain('class="inline-form fulfilment-status-form"');
     expect(pages).toContain('data-current-status=');
     expect(pages).toContain("packed: 'Processing'");
+    expect(pages).toContain(
+      "['pending', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled']",
+    );
+    expect(pages).toContain('!allowedStatuses.has(value)');
     expect(pages).not.toContain('type="submit">Update</button>');
     expect(app).toContain('fulfilmentSelect.form.requestSubmit()');
     expect(app).toContain('select.value = select.dataset.currentStatus');

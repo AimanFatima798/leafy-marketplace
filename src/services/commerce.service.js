@@ -4,7 +4,7 @@ import {
   deliveryEstimateFromSnapshot,
 } from '../lib/delivery-estimate.js';
 import { calculateLineTotal, decimalToMinorUnits, minorUnitsToDecimal } from '../lib/money.js';
-import { deriveOrderStatus } from '../lib/order-status.js';
+import { allowedOrderItemTransitions, deriveOrderStatus } from '../lib/order-status.js';
 import { paginationMeta } from '../lib/pagination.js';
 import { hashToken } from '../lib/security.js';
 
@@ -306,6 +306,7 @@ export function createCommerceService(repository, { deliveryCalendarRepository }
           ...identifiers(item),
           unit_price_snapshot: String(item.unit_price_snapshot),
           quantity: Number(item.quantity),
+          allowed_statuses: allowedOrderItemTransitions(item.status),
           delivery_estimate: deliveryEstimateFromSnapshot(item),
         })),
         meta: paginationMeta({ ...pagination, total: result.total }),

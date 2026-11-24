@@ -179,14 +179,6 @@ function fulfilmentFilterNavigation(activeView) {
 }
 
 function fulfilmentStatusControl(item) {
-  const options = {
-    pending: ['confirmed', 'cancelled'],
-    confirmed: ['packed', 'cancelled'],
-    packed: ['shipped'],
-    shipped: ['delivered'],
-  }[item.status];
-  if (!options) return statusChip(item.status);
-
   const labels = {
     pending: 'Pending',
     confirmed: 'Confirmed',
@@ -197,9 +189,10 @@ function fulfilmentStatusControl(item) {
   };
   const selectId = `fulfilment-status-${item.id}`;
   const feedbackId = `${selectId}-feedback`;
-  const statuses = [item.status, ...options];
+  const statuses = ['pending', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled'];
+  const allowedStatuses = new Set(item.allowed_statuses ?? []);
 
-  return `<form class="inline-form fulfilment-status-form" data-form="fulfilment" data-item-id="${item.id}"><label class="visually-hidden" for="${selectId}">Status for ${escapeHtml(item.order_number)}</label><select id="${selectId}" name="status" data-current-status="${escapeHtml(item.status)}" aria-describedby="${feedbackId}">${statuses.map((value) => `<option value="${value}" ${value === item.status ? 'selected' : ''}>${labels[value]}</option>`).join('')}</select><div class="form-feedback" id="${feedbackId}" aria-live="polite"></div></form>`;
+  return `<form class="inline-form fulfilment-status-form" data-form="fulfilment" data-item-id="${item.id}"><label class="visually-hidden" for="${selectId}">Status for ${escapeHtml(item.order_number)}</label><select id="${selectId}" name="status" data-current-status="${escapeHtml(item.status)}" aria-describedby="${feedbackId}">${statuses.map((value) => `<option value="${value}" ${value === item.status ? 'selected' : ''} ${value !== item.status && !allowedStatuses.has(value) ? 'disabled' : ''}>${labels[value]}</option>`).join('')}</select><div class="form-feedback" id="${feedbackId}" aria-live="polite"></div></form>`;
 }
 
 export async function nurseryReportsPage(url) {
