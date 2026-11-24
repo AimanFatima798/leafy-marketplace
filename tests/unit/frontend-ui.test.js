@@ -116,8 +116,10 @@ describe('frontend output encoding', () => {
     ]);
 
     expect(pages).toContain('data-product-quantity');
-    expect(pages).toContain('data-action="product-quantity-decrease"');
-    expect(pages).toContain('data-action="product-quantity-increase"');
+    expect(pages).toContain('<span>Qty</span>');
+    expect(pages).toContain('class="product-quantity-input" type="number"');
+    expect(pages).toContain('class="product-cart-actions"');
+    expect(pages).not.toContain('Maximum ${maximumCartQuantity} per cart addition');
     expect(pages).toContain('Math.min(stockQuantity, 100)');
     expect(app).toContain('function syncProductQuantity');
     expect(app).toContain('body: { plantId: button.dataset.plantId, quantity }');
