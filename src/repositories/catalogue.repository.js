@@ -3,6 +3,7 @@ const SORT_SQL = {
   price_asc: 'p.price ASC, p.id ASC',
   price_desc: 'p.price DESC, p.id DESC',
   name_asc: 'p.name ASC, p.id ASC',
+  name_desc: 'p.name DESC, p.id DESC',
 };
 
 const PUBLIC_CATALOGUE_CONDITIONS = [

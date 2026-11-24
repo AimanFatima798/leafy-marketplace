@@ -110,6 +110,17 @@ describe('catalogue, nursery and admin route boundaries', () => {
     );
   });
 
+  it('accepts the descending name sort option for public catalogue filters', async () => {
+    const { app, catalogueService } = createContext();
+    const response = await request(app).get('/api/v1/plants?sort=name_desc');
+
+    expect(response.status).toBe(200);
+    expect(catalogueService.list).toHaveBeenCalledWith(
+      expect.objectContaining({ sort: 'name_desc' }),
+      { page: 1, pageSize: 12, offset: 0 },
+    );
+  });
+
   it('blocks pending nurseries from publishing listings', async () => {
     const identity = {
       id: 7,

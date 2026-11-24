@@ -23,6 +23,8 @@
     "db:migrate": "node scripts/migrate.js",
     "db:provision-user": "node scripts/provision-database-user.js",
     "db:seed": "node scripts/seed.js",
+    "db:seed-sample-plants": "node scripts/seed-sample-plants.js",
+    "db:verify-sample-plants": "node scripts/verify-sample-plants.js",
     "db:verify-images": "node scripts/verify-plant-image-lifecycle.js",
     "smoke:guest-order": "node scripts/smoke-guest-order.js",
     "admin:provision": "node scripts/provision-admin.js",

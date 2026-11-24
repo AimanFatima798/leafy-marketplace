@@ -2,6 +2,39 @@ import { api } from '../api.js';
 import { emptyView, errorView, escapeHtml, formatMoney, plantCard, safeImageUrl } from '../ui.js';
 
 const homeCategoryFallback = ['Indoor plants', 'Outdoor plants', 'Low-light plants', 'Easy care'];
+const SHOP_CATEGORIES = ['Easy Care', 'Indoor Plants', 'Low Light', 'Outdoor Plants', 'Seeds'];
+const SHOP_SORT_OPTIONS = [
+  ['newest', 'Newest'],
+  ['price_asc', 'Price: Low to High'],
+  ['price_desc', 'Price: High to Low'],
+  ['name_asc', 'Name: A to Z'],
+  ['name_desc', 'Name: Z to A'],
+];
+
+function shopCategoryOptions(categories) {
+  const categoriesByName = new Map(
+    categories.map((category) => [String(category.name).trim().toLowerCase(), category]),
+  );
+  return SHOP_CATEGORIES.map((name) => ({
+    name,
+    category: categoriesByName.get(name.toLowerCase()),
+  }))
+    .filter(({ category }) => Boolean(category))
+    .map(({ name, category }) => ({ ...category, name }));
+}
+
+function activeShopFilterCount(query, priceRange) {
+  const priceFilterIsActive = (parameter, bound) => {
+    const value = query.get(parameter);
+    return value !== null && value !== String(bound ?? '');
+  };
+  return [
+    Boolean(query.get('search')),
+    Boolean(query.get('category')),
+    priceFilterIsActive('minPrice', priceRange?.min),
+    priceFilterIsActive('maxPrice', priceRange?.max),
+  ].filter(Boolean).length;
+}
 
 function homeCategoryLinks(categories = []) {
   const source = categories.length ? categories.slice(0, 6) : homeCategoryFallback;
@@ -99,30 +132,19 @@ export async function shopPage(url) {
     const meta = plantsResponse.meta;
     const categories = categoriesResponse.data;
     const priceRange = meta.priceRange;
-    const categoryFilter = query.get('plantType')
-      ? `type:${query.get('plantType')}`
-      : query.get('category')
-        ? `category:${query.get('category')}`
-        : '';
+    const categoryOptions = shopCategoryOptions(categories);
     const defaultMinPrice = query.get('minPrice') ?? priceRange?.min ?? '';
     const defaultMaxPrice = query.get('maxPrice') ?? priceRange?.max ?? '';
+    const activeFilterCount = activeShopFilterCount(query, priceRange);
     const priceInputAttributes = priceRange
       ? `min="${escapeHtml(priceRange.min)}" max="${escapeHtml(priceRange.max)}" step="0.01"`
       : 'min="0" step="0.01" disabled';
+    const sort = query.get('sort') ?? 'newest';
     return {
       title: 'Shop plants',
-      html: `<section class="shop-header"><div class="container"><p class="eyebrow">The Leafy collection</p><h1>Find a plant for your space.</h1><p>${meta.total} thoughtfully listed plant${meta.total === 1 ? '' : 's'} from approved nurseries.</p></div></section>
+      html: `<section class="shop-header"><div class="container"><p class="eyebrow">The Leafy collection</p><h1>Shop plants.</h1><p>Plants from approved nurseries, selected for real spaces.</p></div></section>
       <section class="container shop-layout">
-        <aside class="filter-panel"><form method="get" action="/shop" data-navigation-form data-shop-filter-form>
-          <h2>Filter plants</h2>
-          <label>Search<input id="shop-search" name="search" type="search" maxlength="100" value="${escapeHtml(query.get('search') || '')}" placeholder="Plant name"></label>
-          <label>Category<select name="categoryFilter"><option value="">All categories</option><optgroup label="Plant location"><option value="type:indoor" ${categoryFilter === 'type:indoor' ? 'selected' : ''}>Indoor</option><option value="type:outdoor" ${categoryFilter === 'type:outdoor' ? 'selected' : ''}>Outdoor</option></optgroup><optgroup label="Plant categories">${categories.map((category) => `<option value="category:${escapeHtml(category.slug)}" ${categoryFilter === `category:${category.slug}` ? 'selected' : ''}>${escapeHtml(category.name)}</option>`).join('')}</optgroup></select></label>
-          <label>Light<select name="lightLevel"><option value="">Any light</option><option value="low">Low</option><option value="medium">Medium</option><option value="bright_indirect">Bright indirect</option><option value="direct">Direct</option></select></label>
-          <div class="price-fields"><label>Min price<input name="minPrice" type="number" ${priceInputAttributes} value="${escapeHtml(defaultMinPrice)}"></label><label>Max price<input name="maxPrice" type="number" ${priceInputAttributes} value="${escapeHtml(defaultMaxPrice)}"></label></div>
-          <label class="check-label"><input name="inStock" type="checkbox" value="true" ${query.get('inStock') === 'true' ? 'checked' : ''}> In stock only</label>
-          <button class="btn btn-primary w-100" type="submit">Apply filters</button><a class="btn btn-link w-100" href="/shop" data-link>Clear filters</a>
-        </form></aside>
-        <div class="shop-results"><div class="results-toolbar"><p>Showing ${plants.length} of ${meta.total}</p><form action="/shop" data-navigation-form data-preserve-query><label>Sort <select name="sort"><option value="newest">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="name_asc">Name</option></select></label></form></div>
+        <div class="shop-results"><div class="shop-toolbar"><div class="shop-filter-control" data-shop-filter-control><button class="filter-toggle" type="button" data-action="toggle-shop-filters" aria-controls="shop-filter-panel" aria-expanded="false"><span class="filter-toggle-icon" aria-hidden="true">&#9776;</span><span>Filter</span>${activeFilterCount ? `<span class="filter-count" aria-label="${activeFilterCount} active filters">${activeFilterCount}</span>` : ''}<span class="filter-toggle-arrow" aria-hidden="true">&#8964;</span></button><div class="shop-filter-popover" id="shop-filter-panel" hidden><form method="get" action="/shop" data-navigation-form data-shop-filter-form><div class="shop-filter-heading"><h2>Filter plants</h2><p>Refine the collection to suit your space.</p></div><label>Search by plant name<input id="shop-search" name="search" type="search" maxlength="100" value="${escapeHtml(query.get('search') || '')}" placeholder="Plant name"></label><label>Category<select name="category"><option value="">All Categories</option>${categoryOptions.map((category) => `<option value="${escapeHtml(category.slug)}" ${query.get('category') === category.slug ? 'selected' : ''}>${escapeHtml(category.name)}</option>`).join('')}</select></label><div class="price-fields"><label>Minimum price<input name="minPrice" type="number" ${priceInputAttributes} value="${escapeHtml(defaultMinPrice)}"></label><label>Maximum price<input name="maxPrice" type="number" ${priceInputAttributes} value="${escapeHtml(defaultMaxPrice)}"></label></div><div class="shop-filter-actions"><button class="btn btn-primary" type="submit">Apply filters</button><a class="btn btn-link" href="/shop" data-link>Clear filters</a></div></form></div></div><form class="shop-sort-control" action="/shop" data-navigation-form data-preserve-query><label>Sort <select name="sort">${SHOP_SORT_OPTIONS.map(([value, label]) => `<option value="${value}" ${sort === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></form></div><p class="shop-product-count">Showing ${plants.length} of ${meta.total}</p>
         ${plants.length ? `<div class="plant-grid">${plants.map((plant) => plantCard(plant)).join('')}</div>` : emptyView('No plants match yet', 'Try clearing a filter or searching for a different plant.')}
         ${pagination(meta, query)}</div>
       </section>`,

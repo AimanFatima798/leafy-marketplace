@@ -26,7 +26,7 @@ const filterSchema = z
       .enum(['true', 'false'])
       .optional()
       .transform((value) => value === 'true'),
-    sort: z.enum(['newest', 'price_asc', 'price_desc', 'name_asc']).default('newest'),
+    sort: z.enum(['newest', 'price_asc', 'price_desc', 'name_asc', 'name_desc']).default('newest'),
     page: z.coerce.number().int().optional(),
     pageSize: z.coerce.number().int().optional(),
   })

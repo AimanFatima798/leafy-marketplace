@@ -112,6 +112,18 @@ function setDashboardMenu(open, { restoreFocus = false } = {}) {
   else if (restoreFocus) toggle?.focus();
 }
 
+function setShopFilters(open, { restoreFocus = false } = {}) {
+  const control = document.querySelector('[data-shop-filter-control]');
+  if (!control) return;
+  const panel = control.querySelector('#shop-filter-panel');
+  const toggle = control.querySelector('[data-action="toggle-shop-filters"]');
+  if (!panel || !toggle) return;
+  panel.hidden = !open;
+  toggle.setAttribute('aria-expanded', String(open));
+  if (open) panel.querySelector('input, select')?.focus();
+  else if (restoreFocus) toggle.focus();
+}
+
 const routes = [
   [/^\/$/, () => homePage()],
   [/^\/shop$/, (url) => shopPage(url)],
@@ -625,6 +637,11 @@ async function handleAction(event) {
       setDashboardMenu(!isOpen, { restoreFocus: isOpen });
       return;
     }
+    if (action === 'toggle-shop-filters') {
+      const isOpen = button.getAttribute('aria-expanded') === 'true';
+      setShopFilters(!isOpen, { restoreFocus: isOpen });
+      return;
+    }
     if (action === 'close-dashboard-menu') {
       setDashboardMenu(false, { restoreFocus: true });
       return;
@@ -758,6 +775,7 @@ function toast(message, type = 'success') {
 
 document.addEventListener('click', (event) => {
   if (handlePlantImageClick(event)) return;
+  if (!event.target.closest('[data-shop-filter-control]')) setShopFilters(false);
   const link = event.target.closest('a[data-link]');
   if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && link.target !== '_blank') {
     event.preventDefault();
@@ -776,19 +794,8 @@ document.addEventListener('submit', (event) => {
       ? new URLSearchParams(window.location.search)
       : new URLSearchParams();
     for (const [key, value] of new FormData(navigationForm)) {
-      if (key === 'categoryFilter') continue;
       if (value) params.set(key, value);
       else params.delete(key);
-    }
-    if (navigationForm.dataset.shopFilterForm !== undefined) {
-      const categoryFilter = new FormData(navigationForm).get('categoryFilter');
-      params.delete('category');
-      params.delete('plantType');
-      if (typeof categoryFilter === 'string' && categoryFilter.startsWith('type:')) {
-        params.set('plantType', categoryFilter.slice('type:'.length));
-      } else if (typeof categoryFilter === 'string' && categoryFilter.startsWith('category:')) {
-        params.set('category', categoryFilter.slice('category:'.length));
-      }
     }
     navigate(`${url.pathname}?${params}`);
     return;
@@ -799,7 +806,9 @@ document.addEventListener('submit', (event) => {
 document.addEventListener('change', (event) => {
   if (handlePlantImageChange(event)) return;
   const form = event.target.closest('form[data-navigation-form]');
-  if (form && event.target.matches('select')) form.requestSubmit();
+  if (form && form.dataset.shopFilterForm === undefined && event.target.matches('select')) {
+    form.requestSubmit();
+  }
 });
 
 document.addEventListener('leafy:shopping-change', () => {
@@ -812,6 +821,7 @@ window.addEventListener('resize', () => setDashboardMenu(false));
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     setDashboardMenu(false, { restoreFocus: true });
+    setShopFilters(false, { restoreFocus: true });
     setCartDrawer(false);
   }
 });

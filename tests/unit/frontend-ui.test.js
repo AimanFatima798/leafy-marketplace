@@ -67,20 +67,58 @@ describe('frontend output encoding', () => {
     );
   });
 
-  it('uses current catalogue price bounds and retains plant categories alongside indoor/outdoor', async () => {
-    const pages = await fs.readFile(
-      new URL('../../public/js/pages/public.pages.js', import.meta.url),
-      'utf8',
-    );
+  it('uses a compact Shop filter with exactly the five catalogue categories', async () => {
+    const [pages, styles, app] = await Promise.all([
+      fs.readFile(new URL('../../public/js/pages/public.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/css/styles.css', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
+    ]);
 
     expect(pages).toContain('const priceRange = meta.priceRange;');
     expect(pages).toContain('defaultMinPrice');
     expect(pages).toContain('defaultMaxPrice');
-    expect(pages).toMatch(/<label>Category<select name="categoryFilter">/);
-    expect(pages).toContain('Plant location');
-    expect(pages).toContain('Plant categories');
-    expect(pages).toContain('category:${escapeHtml(category.slug)}');
-    expect(pages).not.toContain('<label>Space<select name="plantType">');
+    expect(pages).toContain(
+      "['Easy Care', 'Indoor Plants', 'Low Light', 'Outdoor Plants', 'Seeds']",
+    );
+    expect(pages).toContain('data-action="toggle-shop-filters"');
+    expect(pages).toContain('id="shop-filter-panel" hidden');
+    expect(pages).toContain('Apply filters');
+    expect(pages).toContain('Clear filters');
+    expect(pages).toContain("['name_desc', 'Name: Z to A']");
+    expect(pages).not.toContain('Plant location');
+    expect(pages).not.toContain('<label>Space');
+    expect(styles).toMatch(/\.shop-results \.plant-grid\s*{[^}]*repeat\(4, minmax\(0, 1fr\)\)/s);
+    expect(styles).toMatch(
+      /@media \(min-width: 992px\) and \(max-width: 1199\.98px\)[\s\S]*?\.shop-results \.plant-grid\s*{[^}]*repeat\(3, minmax\(0, 1fr\)\)/,
+    );
+    expect(styles).toMatch(
+      /@media \(min-width: 576px\) and \(max-width: 991\.98px\)[\s\S]*?\.shop-results \.plant-grid\s*{[^}]*repeat\(2, minmax\(0, 1fr\)\)/,
+    );
+    expect(app).toContain('function setShopFilters');
+    expect(app).toContain(
+      "if (!event.target.closest('[data-shop-filter-control]')) setShopFilters(false);",
+    );
+    expect(app).toContain('setShopFilters(false, { restoreFocus: true });');
+  });
+
+  it('includes an idempotent, nursery-scoped twelve-plant sample catalogue seed', async () => {
+    const seed = await fs.readFile(
+      new URL('../../scripts/seed-sample-plants.js', import.meta.url),
+      'utf8',
+    );
+
+    expect(seed).toContain("const DEMO_NURSERY_SLUG = 'verdant-corner-demo';");
+    expect(seed).toContain("'snake-plant-demo'");
+    expect(seed).toContain("'golden-pothos-demo'");
+    expect(seed).toContain("'aloe-vera-demo'");
+    expect(seed).toContain("'peace-lily-demo'");
+    expect(seed).toContain("'zz-plant-demo'");
+    expect(seed).toContain("'areca-palm-demo'");
+    expect(seed).toContain("'hibiscus-demo'");
+    expect(seed).toContain("'marigold-demo'");
+    expect(seed).toContain("'basil-seeds-demo'");
+    expect(seed).toContain('ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)');
+    expect(seed).not.toMatch(/DELETE FROM plants|DELETE FROM nurseries/i);
   });
 
   it('keeps guest shopping data minimal and removes shopping from customer navigation', async () => {

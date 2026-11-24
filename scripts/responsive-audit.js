@@ -13,6 +13,7 @@ const primaryViewports = [
   { name: 'tablet-768', width: 768, height: 1024 },
   { name: 'laptop-1024', width: 1024, height: 768 },
   { name: 'laptop-1366', width: 1366, height: 768 },
+  { name: 'desktop-1440', width: 1440, height: 900 },
   { name: 'desktop-1920', width: 1920, height: 1080 },
 ];
 
@@ -318,6 +319,24 @@ const layoutAuditExpression = `(() => {
       hasCodCard: Boolean(checkoutForm.querySelector('.cod-payment-card')),
     };
   })() : null;
+  const shopLayout = location.pathname === '/shop' ? (() => {
+    const cards = [...document.querySelectorAll('.shop-results .plant-card')];
+    const firstRowTop = cards.length ? Math.min(...cards.map((card) => card.getBoundingClientRect().top)) : null;
+    const columns = firstRowTop === null ? 0 : cards.filter(
+      (card) => Math.abs(card.getBoundingClientRect().top - firstRowTop) < 2,
+    ).length;
+    const filterToggle = document.querySelector('[data-action="toggle-shop-filters"]');
+    const filterPanel = document.querySelector('#shop-filter-panel');
+    const categories = [...document.querySelectorAll('#shop-filter-panel select[name="category"] option')]
+      .map((option) => option.textContent.trim());
+    return {
+      columns,
+      expectedColumns: viewportWidth >= 1200 ? 4 : viewportWidth >= 992 ? 3 : viewportWidth >= 576 ? 2 : 1,
+      panelInitiallyClosed: Boolean(filterPanel?.hidden),
+      hasToggle: Boolean(filterToggle),
+      categories,
+    };
+  })() : null;
   const bodyOverflow = getComputedStyle(document.body).overflowX;
   const rootOverflow = getComputedStyle(document.documentElement).overflowX;
   return {
@@ -331,6 +350,7 @@ const layoutAuditExpression = `(() => {
     tableContainers,
     heroSearchLayout,
     checkoutLayout,
+    shopLayout,
     dashboardMenuVisible: menuToggle ? getComputedStyle(menuToggle).display !== 'none' : null,
     errorMessage: document.querySelector('.alert-danger')?.textContent.trim() || null,
   };
@@ -417,6 +437,32 @@ async function testNavigationMenus(client, route, result) {
       }
     }
   }
+
+  if (route === '/shop' && result.shopLayout?.hasToggle) {
+    try {
+      await evaluate(
+        client,
+        `document.querySelector('[data-action="toggle-shop-filters"]')?.click(); true`,
+      );
+      await waitFor(client, `!document.querySelector('#shop-filter-panel')?.hidden`);
+      const opens = await evaluate(
+        client,
+        `document.querySelector('[data-action="toggle-shop-filters"]')?.getAttribute('aria-expanded') === 'true'`,
+      );
+      await evaluate(
+        client,
+        `document.body.dispatchEvent(new MouseEvent('click', { bubbles: true })); true`,
+      );
+      await waitFor(client, `document.querySelector('#shop-filter-panel')?.hidden`);
+      const closes = await evaluate(
+        client,
+        `document.querySelector('[data-action="toggle-shop-filters"]')?.getAttribute('aria-expanded') === 'false'`,
+      );
+      result.shopFilterInteraction = { opens, closes, passed: opens && closes };
+    } catch {
+      result.shopFilterInteraction = { opens: false, closes: false, passed: false };
+    }
+  }
 }
 
 async function auditRoute(client, baseUrl, route, viewport, screenshotDirectory, takeScreenshot) {
@@ -458,6 +504,19 @@ async function auditRoute(client, baseUrl, route, viewport, screenshotDirectory,
     result.checkoutLayout?.spacingPassed === false ||
     result.checkoutLayout?.hasPaymentRadio === true ||
     result.checkoutLayout?.hasCodCard === false ||
+    (result.shopLayout &&
+      (result.shopLayout.columns !== result.shopLayout.expectedColumns ||
+        !result.shopLayout.panelInitiallyClosed ||
+        JSON.stringify(result.shopLayout.categories) !==
+          JSON.stringify([
+            'All Categories',
+            'Easy Care',
+            'Indoor Plants',
+            'Low Light',
+            'Outdoor Plants',
+            'Seeds',
+          ]))) ||
+    result.shopFilterInteraction?.passed === false ||
     result.dashboardMenuInteraction?.passed === false ||
     result.navbarInteraction?.passed === false;
   if (takeScreenshot || hasIssue) {
@@ -561,10 +620,13 @@ async function main() {
       '--no-default-browser-check',
       `--remote-debugging-port=${port}`,
       `--user-data-dir=${profileDirectory}`,
-      'about:blank',
     ],
-    { stdio: 'ignore' },
+    { stdio: ['ignore', 'ignore', 'pipe'] },
   );
+  let browserErrorOutput = '';
+  browser.stderr.on('data', (chunk) => {
+    browserErrorOutput += chunk.toString();
+  });
 
   const availableViewports = primaryViewportsOnly
     ? primaryViewports
@@ -580,7 +642,15 @@ async function main() {
     untested: [],
   };
   try {
-    const client = await connectClient(port);
+    let client;
+    try {
+      client = await connectClient(port);
+    } catch (error) {
+      const browserDetail = browserErrorOutput.trim();
+      throw new Error(browserDetail ? `${error.message}: ${browserDetail}` : error.message, {
+        cause: error,
+      });
+    }
     await Promise.all([
       client.send('Page.enable'),
       client.send('Runtime.enable'),
@@ -663,6 +733,19 @@ async function main() {
         result.checkoutLayout?.spacingPassed === false ||
         result.checkoutLayout?.hasPaymentRadio === true ||
         result.checkoutLayout?.hasCodCard === false ||
+        (result.shopLayout &&
+          (result.shopLayout.columns !== result.shopLayout.expectedColumns ||
+            !result.shopLayout.panelInitiallyClosed ||
+            JSON.stringify(result.shopLayout.categories) !==
+              JSON.stringify([
+                'All Categories',
+                'Easy Care',
+                'Indoor Plants',
+                'Low Light',
+                'Outdoor Plants',
+                'Seeds',
+              ]))) ||
+        result.shopFilterInteraction?.passed === false ||
         result.dashboardMenuInteraction?.passed === false ||
         result.navbarInteraction?.passed === false,
     );
