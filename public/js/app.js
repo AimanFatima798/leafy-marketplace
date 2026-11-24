@@ -412,7 +412,7 @@ function setSubmitting(form, submitting) {
 
 function syncProductQuantity(input, requestedValue = input?.value) {
   if (!input) return 1;
-  const maximum = Number(input.max) || 100;
+  const maximum = Number(input.max || input.dataset.max) || 100;
   const parsedValue = Number(requestedValue);
   const quantity = Math.min(maximum, Math.max(1, Number.isInteger(parsedValue) ? parsedValue : 1));
   input.value = String(quantity);

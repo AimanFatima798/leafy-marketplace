@@ -1256,16 +1256,16 @@ fieldset small {
 .product-purchase {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.65rem;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
   margin-bottom: 2rem;
 }
 
-.product-cart-actions {
-  display: flex;
+.product-purchase > .btn {
   min-width: 0;
-  align-items: center;
-  gap: 0.65rem;
+  padding-right: clamp(0.75rem, 1.2vw, 1.25rem);
+  padding-left: clamp(0.75rem, 1.2vw, 1.25rem);
+  white-space: nowrap;
 }
 
 .product-quantity {
@@ -1281,13 +1281,14 @@ fieldset small {
 }
 
 .product-quantity-input {
-  width: 4.5rem;
-  min-height: 3rem;
-  padding: 0.45rem 0.35rem 0.45rem 0.65rem;
-  text-align: center;
-  background: var(--leafy-white);
-  border: 1px solid var(--leafy-border);
-  border-radius: 0.65rem;
+  width: 3.25rem;
+  min-height: 2.75rem;
+  padding: 0 1rem 0 0.15rem;
+  color: var(--leafy-text);
+  background-color: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .delivery-estimate {
@@ -2499,21 +2500,8 @@ dd,
   }
 
   .product-purchase {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .product-cart-actions {
-    width: 100%;
-  }
-
-  .product-cart-actions .btn {
-    flex: 1;
-    white-space: nowrap;
-  }
-
-  .product-purchase > .wishlist-button {
-    width: 100%;
+    align-items: center;
+    flex-flow: row wrap;
   }
 
   .delivery-estimate {

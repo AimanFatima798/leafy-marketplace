@@ -189,6 +189,10 @@ export async function plantPage(slug) {
     const stockQuantity = Number(plant.stock_quantity);
     const maximumCartQuantity = Math.min(stockQuantity, 100);
     const quantityInputId = `product-quantity-${plant.id}`;
+    const quantityOptions = Array.from(
+      { length: maximumCartQuantity },
+      (_, index) => `<option value="${index + 1}">${index + 1}</option>`,
+    ).join('');
     const images = plant.images?.length
       ? plant.images
       : [{ image_url: '/images/fern.webp', alt_text: plant.name }];
@@ -199,7 +203,7 @@ export async function plantPage(slug) {
         <div class="product-copy"><p class="eyebrow">${escapeHtml(plant.category_name)} · ${escapeHtml(plant.nursery_name)}</p><h1>${escapeHtml(plant.name)}</h1><p class="product-price">${formatMoney(plant.price, plant.currency)}</p><p class="lead">${escapeHtml(plant.description)}</p>
           <div class="attribute-grid"><div><small>Space</small><strong>${escapeHtml(plant.plant_type)}</strong></div><div><small>Light</small><strong>${escapeHtml(plant.light_level.replaceAll('_', ' '))}</strong></div><div><small>Availability</small><strong>${stockQuantity ? `${plant.stock_quantity} in stock` : 'Out of stock'}</strong></div><div><small>Service area</small><strong>${escapeHtml(plant.service_area)}</strong></div></div>
           ${deliveryEstimateMarkup(plant.delivery_estimate)}
-          <div class="product-purchase"><div class="product-cart-actions">${stockQuantity ? `<label class="product-quantity" data-product-quantity for="${quantityInputId}"><span>Qty</span><input id="${quantityInputId}" class="product-quantity-input" type="number" min="1" max="${maximumCartQuantity}" step="1" value="1" inputmode="numeric" title="Choose 1 to ${maximumCartQuantity}"></label>` : ''}<button class="btn btn-primary btn-lg" type="button" data-action="cart" data-plant-id="${escapeHtml(plant.id)}" ${stockQuantity ? `data-quantity-input="${quantityInputId}"` : 'disabled'}>Add to cart</button></div>${wishlistButton(plant, { withLabel: true })}</div>
+          <div class="product-purchase">${stockQuantity ? `<label class="product-quantity" data-product-quantity for="${quantityInputId}"><span>Qty</span><select id="${quantityInputId}" class="product-quantity-input" data-max="${maximumCartQuantity}" title="Choose 1 to ${maximumCartQuantity}">${quantityOptions}</select></label>` : ''}<button class="btn btn-primary btn-lg" type="button" data-action="cart" data-plant-id="${escapeHtml(plant.id)}" ${stockQuantity ? `data-quantity-input="${quantityInputId}"` : 'disabled'}>Add to cart</button>${wishlistButton(plant, { withLabel: true })}</div>
           <div class="care-panels"><details open><summary>Care guidance</summary><p>${escapeHtml(plant.care_info)}</p></details><details><summary>Soil guidance</summary><p>${escapeHtml(plant.soil_info)}</p></details><p class="care-note">Care needs vary by species, climate, season and your home conditions.</p></div>
         </div>
       </section>`,
