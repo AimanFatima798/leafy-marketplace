@@ -52,6 +52,63 @@ export function createAdminRouter({ service }) {
   );
 
   router.get(
+    '/delivery-holidays',
+    asyncHandler(async (_request, response) => {
+      sendSuccess(response, await service.listDeliveryHolidays());
+    }),
+  );
+  router.post(
+    '/delivery-holidays',
+    asyncHandler(async (request, response) => {
+      const input = z
+        .object({
+          name: z.string().trim().min(2).max(160),
+          holidayDate: z.iso.date().optional(),
+          recurringMonth: z.coerce.number().int().min(1).max(12).optional(),
+          recurringDay: z.coerce.number().int().min(1).max(31).optional(),
+        })
+        .superRefine((value, context) => {
+          const dated = Boolean(value.holidayDate);
+          const recurring = value.recurringMonth !== undefined && value.recurringDay !== undefined;
+          if (dated === recurring) {
+            context.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 'Provide either one specific date or an annual month and day.',
+              path: ['holidayDate'],
+            });
+          }
+          if (recurring) {
+            const testDate = new Date(Date.UTC(2024, value.recurringMonth - 1, value.recurringDay));
+            if (
+              testDate.getUTCMonth() + 1 !== value.recurringMonth ||
+              testDate.getUTCDate() !== value.recurringDay
+            ) {
+              context.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'The annual holiday date is invalid.',
+                path: ['recurringDay'],
+              });
+            }
+          }
+        })
+        .parse(request.body);
+      sendSuccess(
+        response,
+        await service.createDeliveryHoliday({ ...input, createdBy: request.identity.id }),
+        201,
+      );
+    }),
+  );
+  router.patch(
+    '/delivery-holidays/:id',
+    asyncHandler(async (request, response) => {
+      const holidayId = idSchema.parse(request.params.id);
+      const { isActive } = z.object({ isActive: z.boolean() }).parse(request.body);
+      sendSuccess(response, await service.setDeliveryHolidayActive(holidayId, isActive));
+    }),
+  );
+
+  router.get(
     '/categories',
     asyncHandler(async (_request, response) => {
       sendSuccess(response, await service.listCategories());

@@ -114,7 +114,7 @@ function plantForm({ categories, configuration, plant }) {
       <label>Price (PKR)<input name="price" type="number" min="0" step="0.01" required value="${value('price')}"></label>
       <label>Stock quantity<input name="stockQuantity" type="number" min="0" required value="${value('stock_quantity')}"></label>
       <label>Low-stock alert<input name="lowStockThreshold" type="number" min="0" required value="${value('low_stock_threshold', 5)}"></label>
-      <label>Minimum delivery days<input name="deliveryMinDays" type="number" min="1" max="60" required value="${value('delivery_min_days', 3)}"><small>Calendar days from order placement</small></label>
+      <label>Minimum delivery days<input name="deliveryMinDays" type="number" min="1" max="60" required value="${value('delivery_min_days', 3)}"><small>Working days; Sundays and active public holidays are skipped</small></label>
       <label>Maximum delivery days<input name="deliveryMaxDays" type="number" min="1" max="60" required value="${value('delivery_max_days', 5)}"><small>Must be equal to or greater than minimum</small></label>
       <label>Listing status<select name="status" ${suspended ? 'disabled' : ''}>${option('draft', 'Draft', currentStatus)}${option('active', 'Published', currentStatus)}${option('archived', 'Archived', currentStatus)}${suspended ? option('suspended', 'Suspended by admin', currentStatus) : ''}</select></label>
       <label>Plant type<select name="plantType">${option('indoor', 'Indoor', plant?.plant_type ?? 'indoor')}${option('outdoor', 'Outdoor', plant?.plant_type)}${option('both', 'Both', plant?.plant_type)}</select></label>

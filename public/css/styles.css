@@ -765,6 +765,81 @@ main:focus {
   font-size: 1.25rem;
 }
 
+.wishlist-button {
+  flex: 0 0 auto;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+
+.wishlist-heart {
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: transparent;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition:
+    fill 160ms ease,
+    stroke 160ms ease,
+    transform 180ms ease;
+}
+
+.wishlist-button.is-wishlisted {
+  color: var(--leafy-green);
+  background: color-mix(in srgb, var(--leafy-green) 10%, var(--leafy-white));
+  border-color: var(--leafy-green);
+}
+
+.wishlist-button.is-wishlisted .wishlist-heart {
+  fill: var(--leafy-green);
+  stroke: var(--leafy-green);
+}
+
+.wishlist-button.wishlist-pop .wishlist-heart {
+  animation: wishlist-heart-pop 280ms ease-out;
+}
+
+.wishlist-button-with-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+}
+
+.wishlist-button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+@keyframes wishlist-heart-pop {
+  0% {
+    transform: scale(0.78);
+  }
+
+  55% {
+    transform: scale(1.22);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wishlist-button,
+  .wishlist-heart {
+    transition: none;
+  }
+
+  .wishlist-button.wishlist-pop .wishlist-heart {
+    animation: none;
+  }
+}
+
 .why-grid {
   display: grid;
   grid-template-columns: 0.8fr 1.2fr;

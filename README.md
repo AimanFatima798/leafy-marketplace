@@ -144,7 +144,9 @@ Guest checkout stores contact details separately from account records, creates i
 
 Cash on Delivery is the only payment method for new orders and always starts with a `pending` payment status. The server assigns `payment_method = 'cod'`; clients cannot select or override it. Historical gateway and simulated-payment records remain untouched for audit and order-history purposes, but no card flow is exposed or processed for new checkout.
 
-Nursery owners configure a minimum and maximum calendar-day delivery duration per plant; existing and new listings default to 3–5 days. Product Details and Checkout receive date-only estimates calculated on the server using the Pakistan calendar date. For mixed carts, Leafy uses the slowest selected product window. Checkout snapshots both the configured duration and confirmed date range onto the order, so later listing edits cannot rewrite a customer's promised estimate.
+Nursery owners configure a minimum and maximum working-day delivery duration per plant; existing and new listings default to 3–5 days. Product Details and Checkout receive date-only estimates calculated on the server using the Pakistan calendar date. Sundays and active public holidays are skipped, and mixed carts use the slowest selected product window. Checkout snapshots both the configured duration and confirmed date range onto the order, so later listing or calendar changes cannot rewrite a customer's promised estimate.
+
+The database seeds Pakistan's fixed annual national holidays, including Pakistan Day on 23 March. Admins manage the calendar under **Admin → Delivery Holidays** and add confirmed year-specific dates for Eid, Ashura, and other lunar holidays. Existing order estimates are preserved and are not recalculated retroactively.
 
 ## Order lifecycle
 

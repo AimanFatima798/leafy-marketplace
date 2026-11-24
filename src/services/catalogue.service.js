@@ -16,7 +16,7 @@ function serializePlant(plant) {
   };
 }
 
-export function createCatalogueService(repository) {
+export function createCatalogueService(repository, { deliveryCalendarRepository } = {}) {
   return {
     async list(filters, pagination) {
       const result = await repository.list(filters, pagination);
@@ -43,11 +43,13 @@ export function createCatalogueService(repository) {
         });
       }
       const serialized = serializePlant(plant);
+      const holidays = (await deliveryCalendarRepository?.listActive()) ?? [];
       return {
         ...serialized,
         delivery_estimate: calculateDeliveryEstimate({
           minDays: serialized.delivery_min_days,
           maxDays: serialized.delivery_max_days,
+          holidays,
         }),
       };
     },

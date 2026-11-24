@@ -21,7 +21,7 @@ function serializeIds(value) {
   return result;
 }
 
-export function createAdminService(repository) {
+export function createAdminService(repository, { deliveryCalendarRepository } = {}) {
   return {
     async listNurseries(filters, pagination) {
       const result = await repository.listNurseries({ ...filters, ...pagination });
@@ -43,6 +43,42 @@ export function createAdminService(repository) {
     },
     async listCategories() {
       return (await repository.listCategories()).map(serializeIds);
+    },
+    async listDeliveryHolidays() {
+      return ((await deliveryCalendarRepository?.listAll()) ?? []).map((holiday) => ({
+        ...serializeIds(holiday),
+        recurring_month: holiday.recurring_month === null ? null : Number(holiday.recurring_month),
+        recurring_day: holiday.recurring_day === null ? null : Number(holiday.recurring_day),
+        holiday_date:
+          typeof holiday.holiday_date === 'string'
+            ? holiday.holiday_date.slice(0, 10)
+            : (holiday.holiday_date?.toISOString().slice(0, 10) ?? null),
+        is_active: Boolean(holiday.is_active),
+      }));
+    },
+    async createDeliveryHoliday(input) {
+      try {
+        return serializeIds(await deliveryCalendarRepository.create(input));
+      } catch (error) {
+        if (error?.code === 'ER_DUP_ENTRY') {
+          throw new ApplicationError({
+            code: 'DELIVERY_HOLIDAY_EXISTS',
+            message: 'A delivery holiday already exists on that date.',
+            status: 409,
+          });
+        }
+        throw error;
+      }
+    },
+    async setDeliveryHolidayActive(holidayId, isActive) {
+      if (!(await deliveryCalendarRepository?.setActive(holidayId, isActive))) {
+        throw new ApplicationError({
+          code: 'DELIVERY_HOLIDAY_NOT_FOUND',
+          message: 'Delivery holiday not found.',
+          status: 404,
+        });
+      }
+      return { id: String(holidayId), isActive };
     },
     async createCategory(input) {
       try {

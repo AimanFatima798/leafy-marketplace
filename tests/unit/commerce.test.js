@@ -112,7 +112,7 @@ describe('commerce service', () => {
     };
     const result = await createCommerceService(repository).checkout('4', delivery);
 
-    expect(repository.checkout).toHaveBeenCalledWith('4', delivery);
+    expect(repository.checkout).toHaveBeenCalledWith('4', delivery, []);
     expect(result.paymentMethod).toBe('cod');
     expect(result.paymentStatus).toBe('pending');
     expect(result.deliveryEstimate).toEqual({

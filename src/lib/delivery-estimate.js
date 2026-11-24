@@ -19,9 +19,35 @@ function dateInTimeZone(now, timeZone) {
   return new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day)));
 }
 
-function addDays(date, days) {
+function holidayCalendar(holidays) {
+  const dated = new Set();
+  const recurring = new Set();
+  for (const holiday of holidays ?? []) {
+    if (typeof holiday === 'string') dated.add(holiday.slice(0, 10));
+    else if (holiday?.holiday_date) dated.add(storedDateOnly(holiday.holiday_date));
+    else if (holiday?.recurring_month && holiday?.recurring_day) {
+      recurring.add(`${Number(holiday.recurring_month)}-${Number(holiday.recurring_day)}`);
+    }
+  }
+  return { dated, recurring };
+}
+
+function isNonDeliveryDay(date, calendar) {
+  return (
+    date.getUTCDay() === 0 ||
+    calendar.dated.has(toDateOnly(date)) ||
+    calendar.recurring.has(`${date.getUTCMonth() + 1}-${date.getUTCDate()}`)
+  );
+}
+
+function addWorkingDays(date, workingDays, holidays) {
   const result = new Date(date);
-  result.setUTCDate(result.getUTCDate() + days);
+  const calendar = holidayCalendar(holidays);
+  let remaining = workingDays;
+  while (remaining > 0) {
+    result.setUTCDate(result.getUTCDate() + 1);
+    if (!isNonDeliveryDay(result, calendar)) remaining -= 1;
+  }
   return result;
 }
 
@@ -48,13 +74,15 @@ export function calculateDeliveryEstimate({
   maxDays,
   now = new Date(),
   timeZone = DELIVERY_TIME_ZONE,
+  holidays = [],
 } = {}) {
   const normalized = normalizeDeliveryDays(minDays, maxDays);
   const currentDate = dateInTimeZone(now, timeZone);
   return {
     ...normalized,
-    startDate: toDateOnly(addDays(currentDate, normalized.minDays)),
-    endDate: toDateOnly(addDays(currentDate, normalized.maxDays)),
+    startDate: toDateOnly(addWorkingDays(currentDate, normalized.minDays, holidays)),
+    endDate: toDateOnly(addWorkingDays(currentDate, normalized.maxDays, holidays)),
+    workingDays: true,
   };
 }
 
@@ -77,5 +105,6 @@ export function deliveryEstimateFromSnapshot(order) {
     maxDays: Number(order.delivery_max_days_snapshot),
     startDate: storedDateOnly(order.estimated_delivery_start_date),
     endDate: storedDateOnly(order.estimated_delivery_end_date),
+    workingDays: order.delivery_estimate_basis === 'working_days',
   };
 }

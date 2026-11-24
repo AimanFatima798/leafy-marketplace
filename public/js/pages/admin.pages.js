@@ -13,6 +13,7 @@ const navigation = [
   ['/admin', 'Overview'],
   ['/admin/nurseries', 'Nurseries'],
   ['/admin/categories', 'Categories'],
+  ['/admin/delivery-holidays', 'Delivery Holidays'],
   ['/admin/plants', 'Plant moderation'],
   ['/admin/orders', 'Orders'],
   ['/admin/orders/delivered', 'Delivered Orders'],
@@ -65,6 +66,25 @@ export async function adminCategoriesPage() {
       'Plant categories',
       '/admin/categories',
       `<div class="dashboard-grid"><form class="dashboard-card surface-form" data-form="category"><h2>Add category</h2><label>Name<input name="name" required maxlength="100"></label><label>Description<textarea name="description" maxlength="500" rows="4"></textarea></label><div class="form-feedback" aria-live="polite"></div><button class="btn btn-primary" type="submit">Add category</button></form><section class="dashboard-card"><h2>Existing categories</h2><div class="data-list">${data.map((item) => `<div class="data-row"><div><strong>${escapeHtml(item.name)}</strong><small>${item.plant_count} listings</small></div><div>${statusChip(item.is_active ? 'active' : 'inactive')}<button class="btn btn-sm btn-outline-dark" data-action="category-status" data-category-id="${item.id}" data-active="${item.is_active}">${item.is_active ? 'Deactivate' : 'Activate'}</button></div></div>`).join('')}</div></section></div>`,
+    ),
+  };
+}
+
+export async function adminDeliveryHolidaysPage() {
+  const { data } = await api('/admin/delivery-holidays');
+  const monthOptions = Array.from({ length: 12 }, (_, index) => {
+    const value = index + 1;
+    const label = new Intl.DateTimeFormat('en-PK', { month: 'long', timeZone: 'UTC' }).format(
+      new Date(Date.UTC(2024, index, 1)),
+    );
+    return `<option value="${value}">${label}</option>`;
+  }).join('');
+  return {
+    title: 'Delivery holidays',
+    html: layout(
+      'Delivery holiday calendar',
+      '/admin/delivery-holidays',
+      `<p class="text-secondary">Delivery estimates skip every Sunday and each active holiday below. Add changing holidays such as Eid and Ashura for their confirmed dates each year.</p><div class="dashboard-grid"><form class="dashboard-card surface-form" data-form="delivery-holiday"><h2>Add one-time holiday</h2><label>Name<input name="name" required minlength="2" maxlength="160" placeholder="Eid-ul-Fitr"></label><label>Date<input name="holidayDate" type="date" required></label><div class="form-feedback" aria-live="polite"></div><button class="btn btn-primary" type="submit">Add holiday</button></form><form class="dashboard-card surface-form" data-form="delivery-holiday"><h2>Add annual holiday</h2><label>Name<input name="name" required minlength="2" maxlength="160" placeholder="Pakistan Day"></label><div class="form-grid"><label>Month<select name="recurringMonth" required>${monthOptions}</select></label><label>Day<input name="recurringDay" type="number" min="1" max="31" required></label></div><div class="form-feedback" aria-live="polite"></div><button class="btn btn-primary" type="submit">Add annual holiday</button></form></div><section class="dashboard-card responsive-table"><h2>Configured holidays</h2><table><thead><tr><th>Holiday</th><th>Schedule</th><th>Status</th><th>Action</th></tr></thead><tbody>${data.map((holiday) => `<tr><td><strong>${escapeHtml(holiday.name)}</strong></td><td>${holiday.holiday_date ? formatDate(holiday.holiday_date, { dateStyle: 'long' }) : `Every year · ${escapeHtml(String(holiday.recurring_day))}/${escapeHtml(String(holiday.recurring_month))}`}</td><td>${statusChip(holiday.is_active ? 'active' : 'inactive')}</td><td><button class="btn btn-sm btn-outline-dark" data-action="delivery-holiday-status" data-holiday-id="${holiday.id}" data-active="${holiday.is_active}">${holiday.is_active ? 'Disable' : 'Enable'}</button></td></tr>`).join('')}</tbody></table></section>`,
     ),
   };
 }

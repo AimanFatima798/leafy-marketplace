@@ -63,15 +63,27 @@ export function deliveryEstimateMarkup(estimate, { compact = false } = {}) {
   const minimum = Number(estimate.minDays);
   const maximum = Number(estimate.maxDays);
   const duration = minimum === maximum ? `${minimum} days` : `${minimum}–${maximum} days`;
+  const schedule = estimate.workingDays
+    ? `Within ${duration} · Sundays and public holidays excluded`
+    : `Within ${duration}`;
   return `<section class="delivery-estimate ${compact ? 'delivery-estimate-compact' : ''}" aria-label="Estimated delivery information">
     <svg class="delivery-estimate-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h11v10H3zM14 10h3.5l3.5 3.5v3H14zM6.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg>
-    <div><strong>Estimated delivery: ${escapeHtml(formatDeliveryDateRange(estimate.startDate, estimate.endDate))}</strong><span>Standard delivery · Within ${escapeHtml(duration)}</span></div>
+    <div><strong>Estimated delivery: ${escapeHtml(formatDeliveryDateRange(estimate.startDate, estimate.endDate))}</strong><span>Standard delivery · ${escapeHtml(schedule)}</span></div>
   </section>`;
 }
 
 export function statusChip(status) {
   const label = String(status ?? 'unknown').replaceAll('_', ' ');
   return `<span class="status-chip status-${escapeHtml(status)}">${escapeHtml(label)}</span>`;
+}
+
+export function wishlistButton(plant, { withLabel = false } = {}) {
+  const plantId = escapeHtml(plant.id ?? plant.plant_id);
+  const plantName = escapeHtml(plant.name);
+  return `<button class="${withLabel ? 'btn btn-outline-dark btn-lg wishlist-button-with-label' : 'icon-button'} wishlist-button" type="button" data-action="wishlist" data-plant-id="${plantId}" data-plant-name="${plantName}" aria-label="Save ${plantName} to wishlist" aria-pressed="false">
+    <svg class="wishlist-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78Z"/></svg>
+    ${withLabel ? '<span data-wishlist-label>Save to wishlist</span>' : ''}
+  </button>`;
 }
 
 export function loadingView(message = 'Loading…') {
@@ -104,7 +116,7 @@ export function plantCard(plant, options = {}) {
           options.actions === false
             ? ''
             : `<div class="card-actions">
-                <button class="icon-button" type="button" data-action="wishlist" data-plant-id="${escapeHtml(plant.id)}" aria-label="Save ${escapeHtml(plant.name)} to wishlist">&#9825;</button>
+                ${wishlistButton(plant)}
                 <button class="btn btn-sm btn-primary" type="button" data-action="cart" data-plant-id="${escapeHtml(plant.id)}" ${outOfStock ? 'disabled' : ''}>Add</button>
               </div>`
         }

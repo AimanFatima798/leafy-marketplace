@@ -57,6 +57,7 @@ const routeGroups = {
     '/admin/users',
     '/admin/nurseries',
     '/admin/categories',
+    '/admin/delivery-holidays',
     '/admin/plants',
     '/admin/orders',
     '/admin/orders/all',
@@ -475,6 +476,58 @@ async function testNavigationMenus(client, route, result) {
       result.shopFilterInteraction = { opens: false, closes: false, passed: false };
     }
   }
+
+  if (route === '/shop') {
+    try {
+      await evaluate(
+        client,
+        `localStorage.removeItem('leafy.guestWishlist.v1');
+         document.dispatchEvent(new CustomEvent('leafy:shopping-change')); true`,
+      );
+      await waitFor(
+        client,
+        `document.querySelector('[data-action="wishlist"][data-plant-id]')?.getAttribute('aria-pressed') === 'false'`,
+      );
+      await evaluate(
+        client,
+        `document.querySelector('[data-action="wishlist"][data-plant-id]')?.click(); true`,
+      );
+      await waitFor(
+        client,
+        `document.querySelector('[data-action="wishlist"][data-plant-id]')?.getAttribute('aria-pressed') === 'true'`,
+      );
+      const added = await evaluate(
+        client,
+        `(() => {
+          const button = document.querySelector('[data-action="wishlist"][data-plant-id]');
+          const heart = button?.querySelector('.wishlist-heart');
+          const count = document.querySelector('[data-wishlist-count]');
+          return Boolean(button?.classList.contains('is-wishlisted') &&
+            heart && getComputedStyle(heart).fill !== 'none' &&
+            count && !count.hidden && count.textContent === '1');
+        })()`,
+      );
+      await evaluate(
+        client,
+        `document.querySelector('[data-action="wishlist"][data-plant-id]')?.click(); true`,
+      );
+      await waitFor(
+        client,
+        `document.querySelector('[data-action="wishlist"][data-plant-id]')?.getAttribute('aria-pressed') === 'false'`,
+      );
+      const removed = await evaluate(
+        client,
+        `(() => {
+          const button = document.querySelector('[data-action="wishlist"][data-plant-id]');
+          const count = document.querySelector('[data-wishlist-count]');
+          return Boolean(button && !button.classList.contains('is-wishlisted') && count?.hidden);
+        })()`,
+      );
+      result.wishlistInteraction = { added, removed, passed: added && removed };
+    } catch {
+      result.wishlistInteraction = { added: false, removed: false, passed: false };
+    }
+  }
 }
 
 async function auditRoute(client, baseUrl, route, viewport, screenshotDirectory, takeScreenshot) {
@@ -532,6 +585,7 @@ async function auditRoute(client, baseUrl, route, viewport, screenshotDirectory,
             'Seeds',
           ]))) ||
     result.shopFilterInteraction?.passed === false ||
+    result.wishlistInteraction?.passed === false ||
     result.dashboardMenuInteraction?.passed === false ||
     result.navbarInteraction?.passed === false;
   if (takeScreenshot || hasIssue) {
@@ -773,6 +827,7 @@ async function main() {
                 'Seeds',
               ]))) ||
         result.shopFilterInteraction?.passed === false ||
+        result.wishlistInteraction?.passed === false ||
         result.dashboardMenuInteraction?.passed === false ||
         result.navbarInteraction?.passed === false,
     );

@@ -329,7 +329,8 @@ export function createAdminRepository(database) {
                   o.subtotal_amount, o.delivery_amount, o.total_amount, o.currency,
                   o.payment_method, o.payment_status, o.delivery_min_days_snapshot,
                   o.delivery_max_days_snapshot, o.estimated_delivery_start_date,
-                  o.estimated_delivery_end_date, o.created_at, o.updated_at,
+                  o.estimated_delivery_end_date, o.delivery_estimate_basis,
+                  o.created_at, o.updated_at,
                   (
                     SELECT pt.provider FROM payment_transactions pt
                     WHERE pt.order_id = o.id AND pt.status = 'paid'

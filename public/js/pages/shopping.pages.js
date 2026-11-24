@@ -98,7 +98,7 @@ export async function publicWishlistPage(user) {
     html: `<section class="page-hero container shopping-page-heading"><p class="eyebrow">Saved for later</p><h1>Your wishlist.</h1><p>Keep favourite plants close while you compare your options.</p></section>
       <section class="container section">${
         plants.length
-          ? `<div class="plant-grid">${plants.map((plant) => `<div class="wishlist-card-wrap">${plantCard(plant)}<button class="btn btn-sm btn-outline-dark" type="button" data-action="remove-wishlist" data-plant-id="${escapeHtml(plant.id)}">Remove from wishlist</button></div>`).join('')}</div>`
+          ? `<div class="plant-grid">${plants.map((plant) => plantCard(plant)).join('')}</div>`
           : emptyView(
               'Nothing saved yet',
               'Tap the heart on a plant and it will wait here.',

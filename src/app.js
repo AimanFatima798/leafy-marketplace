@@ -11,6 +11,7 @@ import { createCatalogueRepository } from './repositories/catalogue.repository.j
 import { createNurseryRepository } from './repositories/nursery.repository.js';
 import { createAdminRepository } from './repositories/admin.repository.js';
 import { createCommerceRepository } from './repositories/commerce.repository.js';
+import { createDeliveryCalendarRepository } from './repositories/delivery-calendar.repository.js';
 import { createGardenRepository } from './repositories/garden.repository.js';
 import { createOperationsRepository } from './repositories/operations.repository.js';
 import { createAccountRepository } from './repositories/account.repository.js';
@@ -55,20 +56,25 @@ export function createApp({ environment, database, logger, overrides = {} }) {
   app.locals.environment = environment;
 
   const authRepository = overrides.authRepository ?? createAuthRepository(database);
+  const deliveryCalendarRepository =
+    overrides.deliveryCalendarRepository ?? createDeliveryCalendarRepository(database);
   const mailService = overrides.mailService ?? createMailService(environment);
   const authService =
     overrides.authService ??
     createAuthService({ repository: authRepository, mailService, environment });
   const catalogueService =
-    overrides.catalogueService ?? createCatalogueService(createCatalogueRepository(database));
+    overrides.catalogueService ??
+    createCatalogueService(createCatalogueRepository(database), { deliveryCalendarRepository });
   const imageStorage = overrides.imageStorage ?? createPlantImageStorage({ environment, logger });
   const nurseryService =
     overrides.nurseryService ??
     createNurseryService(createNurseryRepository(database), { imageStorage, logger });
   const adminService =
-    overrides.adminService ?? createAdminService(createAdminRepository(database));
+    overrides.adminService ??
+    createAdminService(createAdminRepository(database), { deliveryCalendarRepository });
   const commerceService =
-    overrides.commerceService ?? createCommerceService(createCommerceRepository(database));
+    overrides.commerceService ??
+    createCommerceService(createCommerceRepository(database), { deliveryCalendarRepository });
   const gardenService =
     overrides.gardenService ?? createGardenService(createGardenRepository(database));
   const operationsService =

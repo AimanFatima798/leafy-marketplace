@@ -75,6 +75,57 @@ async function signIn(agent) {
 }
 
 describe('commerce routes', () => {
+  it('adds and removes a validated customer wishlist item', async () => {
+    const { app, commerceService } = context({
+      id: 4,
+      name: 'Customer',
+      email: 'customer@example.com',
+      role: 'customer',
+      status: 'active',
+    });
+    commerceService.addWishlist.mockResolvedValue({ plantId: '2', saved: true });
+    commerceService.removeWishlist.mockResolvedValue({ plantId: '2', saved: false });
+    const agent = request.agent(app);
+    const csrfToken = await signIn(agent);
+
+    const added = await agent
+      .post('/api/v1/wishlist')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ plantId: '2' });
+    const removed = await agent
+      .delete('/api/v1/wishlist/2')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', csrfToken);
+
+    expect(added.status).toBe(201);
+    expect(removed.status).toBe(200);
+    expect(commerceService.addWishlist).toHaveBeenCalledWith('4', '2');
+    expect(commerceService.removeWishlist).toHaveBeenCalledWith('4', '2');
+  });
+
+  it('prevents non-customers from changing wishlist records', async () => {
+    const { app, commerceService } = context({
+      id: 7,
+      name: 'Owner',
+      email: 'owner@example.com',
+      role: 'nursery_owner',
+      status: 'active',
+      nursery_id: 2,
+      nursery_status: 'approved',
+    });
+    const agent = request.agent(app);
+    const csrfToken = await signIn(agent);
+    const response = await agent
+      .post('/api/v1/wishlist')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ plantId: '2' });
+
+    expect(response.status).toBe(403);
+    expect(commerceService.addWishlist).not.toHaveBeenCalled();
+  });
+
   it('allows only customers to access carts', async () => {
     const { app, commerceService } = context({
       id: 7,

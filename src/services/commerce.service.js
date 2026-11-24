@@ -18,7 +18,7 @@ function identifiers(value) {
   return result;
 }
 
-function cartResponse(items) {
+function cartResponse(items, holidays = []) {
   let subtotal = 0n;
   const serialized = items.map((item) => {
     subtotal += calculateLineTotal(item.price, Number(item.quantity));
@@ -42,7 +42,7 @@ function cartResponse(items) {
     deliveryAmount: minorUnitsToDecimal(delivery),
     totalAmount: minorUnitsToDecimal(subtotal + delivery),
     currency: 'PKR',
-    deliveryEstimate: calculateOrderDeliveryEstimate(serialized),
+    deliveryEstimate: calculateOrderDeliveryEstimate(serialized, { holidays }),
   };
 }
 
@@ -113,7 +113,11 @@ function orderResult(result) {
   };
 }
 
-export function createCommerceService(repository) {
+export function createCommerceService(repository, { deliveryCalendarRepository } = {}) {
+  async function activeHolidays() {
+    return (await deliveryCalendarRepository?.listActive()) ?? [];
+  }
+
   return {
     configuration() {
       return { deliveryAmount: DELIVERY_AMOUNT, currency: 'PKR', paymentMethod: 'cod' };
@@ -127,7 +131,7 @@ export function createCommerceService(repository) {
           status: 409,
         });
       }
-      return cartResponse(items);
+      return cartResponse(items, await activeHolidays());
     },
     async wishlist(userId) {
       return (await repository.listWishlist(userId)).map((item) => ({
@@ -151,7 +155,7 @@ export function createCommerceService(repository) {
       return { plantId: String(plantId), saved: false };
     },
     async cart(userId) {
-      return cartResponse(await repository.getCart(userId));
+      return cartResponse(await repository.getCart(userId), await activeHolidays());
     },
     async addCartItem(userId, plantId, quantity) {
       const result = await repository.addCartItem(userId, plantId, quantity);
@@ -168,15 +172,20 @@ export function createCommerceService(repository) {
       return { id: String(itemId), removed: true };
     },
     async checkout(userId, delivery) {
-      const result = await repository.checkout(userId, delivery);
+      const result = await repository.checkout(userId, delivery, await activeHolidays());
       if (result.error) checkoutError(result);
       return orderResult(result);
     },
     async guestCheckout(delivery, requestedItems, access) {
-      const result = await repository.guestCheckout(delivery, requestedItems, {
-        idempotencyKey: access.idempotencyKey,
-        trackingTokenHash: hashToken(access.trackingToken),
-      });
+      const result = await repository.guestCheckout(
+        delivery,
+        requestedItems,
+        {
+          idempotencyKey: access.idempotencyKey,
+          trackingTokenHash: hashToken(access.trackingToken),
+        },
+        await activeHolidays(),
+      );
       if (result.error) checkoutError(result);
       return orderResult(result);
     },

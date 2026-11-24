@@ -1,6 +1,12 @@
 import fs from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { dashboardLayout, escapeHtml, plantCard, safeImageUrl } from '../../public/js/ui.js';
+import {
+  dashboardLayout,
+  escapeHtml,
+  plantCard,
+  safeImageUrl,
+  wishlistButton,
+} from '../../public/js/ui.js';
 
 describe('frontend output encoding', () => {
   it('escapes HTML metacharacters from database content', () => {
@@ -29,6 +35,28 @@ describe('frontend output encoding', () => {
     expect(markup).not.toContain('javascript:');
     expect(markup).not.toContain('<b>');
     expect(markup).toContain('&lt;script&gt;');
+  });
+
+  it('renders an accessible outline heart controlled by shared wishlist state', async () => {
+    const markup = wishlistButton({ id: '7', name: 'Snake Plant' });
+    const [app, styles, repository] = await Promise.all([
+      fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/css/styles.css', import.meta.url), 'utf8'),
+      fs.readFile(
+        new URL('../../src/repositories/commerce.repository.js', import.meta.url),
+        'utf8',
+      ),
+    ]);
+
+    expect(markup).toContain('class="wishlist-heart"');
+    expect(markup).toContain('aria-pressed="false"');
+    expect(app).toContain('state.pendingWishlistPlantIds.has(plantId)');
+    expect(app).toContain("method: wasSaved ? 'DELETE' : 'POST'");
+    expect(styles).toMatch(
+      /\.wishlist-button\.is-wishlisted \.wishlist-heart\s*{[^}]*fill:\s*var\(--leafy-green\)/s,
+    );
+    expect(styles).not.toMatch(/wishlist[^}]*red/i);
+    expect(repository).toContain('ON DUPLICATE KEY UPDATE created_at = created_at');
   });
 
   it('provides a compact public COD-only checkout without payment controls', async () => {
@@ -126,13 +154,26 @@ describe('frontend output encoding', () => {
   });
 
   it('shows server-calculated delivery estimates on product details and checkout', async () => {
-    const [publicPages, shoppingPages, nurseryPages, styles, migration] = await Promise.all([
+    const [
+      publicPages,
+      shoppingPages,
+      nurseryPages,
+      adminPages,
+      styles,
+      migration,
+      holidayMigration,
+    ] = await Promise.all([
       fs.readFile(new URL('../../public/js/pages/public.pages.js', import.meta.url), 'utf8'),
       fs.readFile(new URL('../../public/js/pages/shopping.pages.js', import.meta.url), 'utf8'),
       fs.readFile(new URL('../../public/js/pages/nursery.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/pages/admin.pages.js', import.meta.url), 'utf8'),
       fs.readFile(new URL('../../public/css/styles.css', import.meta.url), 'utf8'),
       fs.readFile(
         new URL('../../database/migrations/005_delivery_estimates.sql', import.meta.url),
+        'utf8',
+      ),
+      fs.readFile(
+        new URL('../../database/migrations/006_delivery_holiday_calendar.sql', import.meta.url),
         'utf8',
       ),
     ]);
@@ -145,6 +186,9 @@ describe('frontend output encoding', () => {
     expect(styles).toContain('.delivery-estimate');
     expect(migration).toContain('delivery_min_days TINYINT UNSIGNED NOT NULL DEFAULT 3');
     expect(migration).toContain('estimated_delivery_start_date DATE NULL');
+    expect(adminPages).toContain("api('/admin/delivery-holidays')");
+    expect(holidayMigration).toContain("('Pakistan Day', 3, 23)");
+    expect(holidayMigration).toContain("ENUM('calendar_days', 'working_days')");
   });
 
   it('keeps guest shopping data minimal and removes shopping from customer navigation', async () => {

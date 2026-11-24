@@ -57,6 +57,7 @@ import {
 } from './plant-images.js';
 import {
   adminCategoriesPage,
+  adminDeliveryHolidaysPage,
   adminNurseriesPage,
   adminOrderDetailPage,
   adminOrdersPage,
@@ -72,7 +73,12 @@ const cartDrawer = document.querySelector('#cart-drawer');
 const cartDrawerContent = document.querySelector('[data-cart-drawer-content]');
 document.querySelector('#current-year').textContent = new Date().getFullYear();
 
-const state = { user: null, identityLoaded: false };
+const state = {
+  user: null,
+  identityLoaded: false,
+  wishlistPlantIds: new Set(guestWishlist()),
+  pendingWishlistPlantIds: new Set(),
+};
 const PENDING_GUEST_CHECKOUT_KEY = 'leafy.pendingGuestCheckout.v1';
 
 function pendingGuestCheckoutAccess(items) {
@@ -156,6 +162,7 @@ const routes = [
   [/^\/admin$/, () => adminOverviewPage()],
   [/^\/admin\/nurseries$/, (url) => adminNurseriesPage(url)],
   [/^\/admin\/categories$/, () => adminCategoriesPage()],
+  [/^\/admin\/delivery-holidays$/, () => adminDeliveryHolidaysPage()],
   [/^\/admin\/plants$/, (url) => adminPlantsPage(url)],
   [/^\/admin\/orders$/, (url) => adminOrdersPage(url)],
   [/^\/admin\/orders\/(all|delivered|cancelled)$/, (url) => adminOrdersPage(url)],
@@ -201,6 +208,34 @@ function setCount(selector, count) {
   badge.hidden = count < 1;
 }
 
+function syncWishlistButtons({ animatePlantId } = {}) {
+  document.querySelectorAll('[data-action="wishlist"][data-plant-id]').forEach((button) => {
+    const plantId = String(button.dataset.plantId);
+    const saved = state.wishlistPlantIds.has(plantId);
+    const pending = state.pendingWishlistPlantIds.has(plantId);
+    const plantName = button.dataset.plantName || 'this plant';
+    button.classList.toggle('is-wishlisted', saved);
+    button.classList.toggle('wishlist-pop', plantId === String(animatePlantId ?? ''));
+    button.setAttribute('aria-pressed', String(saved));
+    button.setAttribute(
+      'aria-label',
+      `${saved ? 'Remove' : 'Save'} ${plantName} ${saved ? 'from' : 'to'} wishlist`,
+    );
+    button.disabled = pending;
+    const label = button.querySelector('[data-wishlist-label]');
+    if (label) label.textContent = saved ? 'Remove from wishlist' : 'Save to wishlist';
+    if (plantId === String(animatePlantId ?? '')) {
+      window.setTimeout(() => button.classList.remove('wishlist-pop'), 300);
+    }
+  });
+  setCount('[data-wishlist-count]', state.wishlistPlantIds.size);
+}
+
+function replaceWishlistState(plantIds) {
+  state.wishlistPlantIds = new Set(plantIds.map(String));
+  syncWishlistButtons();
+}
+
 async function updateShoppingBadges() {
   try {
     if (usesAccountShopping()) {
@@ -209,15 +244,15 @@ async function updateShoppingBadges() {
         '[data-cart-count]',
         cartResponse.data.items.reduce((total, item) => total + item.quantity, 0),
       );
-      setCount('[data-wishlist-count]', wishlistResponse.data.length);
+      replaceWishlistState(wishlistResponse.data.map((item) => item.plant_id));
     } else {
       const counts = guestShoppingCounts();
       setCount('[data-cart-count]', counts.cart);
-      setCount('[data-wishlist-count]', counts.wishlist);
+      replaceWishlistState(guestWishlist());
     }
   } catch {
     setCount('[data-cart-count]', 0);
-    setCount('[data-wishlist-count]', 0);
+    syncWishlistButtons();
   }
 }
 
@@ -303,6 +338,7 @@ async function render() {
     const page = await route[1](url, match);
     document.title = `${page.title} · Leafy`;
     main.innerHTML = page.html;
+    syncWishlistButtons();
     initializePlantImageForms(main);
     setDashboardMenu(false);
     setCurrentNavigation(url.pathname);
@@ -614,6 +650,22 @@ async function handleForm(event) {
         });
         toast('Category created.');
         return render();
+      case 'delivery-holiday':
+        await api('/admin/delivery-holidays', {
+          method: 'POST',
+          body: {
+            name: values.name,
+            ...(values.holidayDate ? { holidayDate: values.holidayDate } : {}),
+            ...(values.recurringMonth
+              ? {
+                  recurringMonth: Number(values.recurringMonth),
+                  recurringDay: Number(values.recurringDay),
+                }
+              : {}),
+          },
+        });
+        toast('Delivery holiday added.');
+        return render();
       default:
         break;
     }
@@ -669,17 +721,45 @@ async function handleAction(event) {
       setCartDrawer(false);
       return;
     }
-    if (['cart', 'wishlist'].includes(action)) {
+    if (action === 'cart') {
       if (usesAccountShopping()) {
-        await api(action === 'cart' ? '/cart/items' : '/wishlist', {
+        await api('/cart/items', {
           method: 'POST',
-          body: { plantId: button.dataset.plantId, ...(action === 'cart' ? { quantity: 1 } : {}) },
+          body: { plantId: button.dataset.plantId, quantity: 1 },
         });
-      } else if (action === 'cart') addGuestCartItem(button.dataset.plantId);
-      else addGuestWishlistItem(button.dataset.plantId);
+      } else addGuestCartItem(button.dataset.plantId);
       await updateShoppingBadges();
       if (cartDrawer?.classList.contains('open')) await refreshCartDrawer();
-      toast(action === 'cart' ? 'Added to your cart.' : 'Saved to your wishlist.');
+      toast('Added to your cart.');
+      return;
+    }
+    if (action === 'wishlist') {
+      const plantId = String(button.dataset.plantId);
+      if (state.pendingWishlistPlantIds.has(plantId)) return;
+      const wasSaved = state.wishlistPlantIds.has(plantId);
+      state.pendingWishlistPlantIds.add(plantId);
+      if (wasSaved) state.wishlistPlantIds.delete(plantId);
+      else state.wishlistPlantIds.add(plantId);
+      syncWishlistButtons({ animatePlantId: plantId });
+      try {
+        if (usesAccountShopping()) {
+          await api(wasSaved ? `/wishlist/${plantId}` : '/wishlist', {
+            method: wasSaved ? 'DELETE' : 'POST',
+            ...(wasSaved ? {} : { body: { plantId } }),
+          });
+        } else if (wasSaved) removeGuestWishlistItem(plantId);
+        else addGuestWishlistItem(plantId);
+        toast(wasSaved ? 'Removed from your wishlist.' : 'Saved to your wishlist.');
+        if (wasSaved && location.pathname === '/wishlist') return render();
+      } catch (error) {
+        if (wasSaved) state.wishlistPlantIds.add(plantId);
+        else state.wishlistPlantIds.delete(plantId);
+        syncWishlistButtons();
+        throw error;
+      } finally {
+        state.pendingWishlistPlantIds.delete(plantId);
+        syncWishlistButtons();
+      }
       return;
     }
     if (action === 'remove-cart') {
@@ -745,6 +825,14 @@ async function handleAction(event) {
         method: 'PATCH',
         body: { isActive: button.dataset.active !== 'true' },
       });
+      return render();
+    }
+    if (action === 'delivery-holiday-status') {
+      await api(`/admin/delivery-holidays/${button.dataset.holidayId}`, {
+        method: 'PATCH',
+        body: { isActive: button.dataset.active !== 'true' },
+      });
+      toast('Delivery holiday updated.');
       return render();
     }
     if (action === 'user-status') {
@@ -817,6 +905,7 @@ document.addEventListener('leafy:shopping-change', () => {
   void updateShoppingBadges();
   if (cartDrawer?.classList.contains('open')) void refreshCartDrawer();
 });
+document.addEventListener('leafy:content-updated', () => syncWishlistButtons());
 
 window.addEventListener('popstate', render);
 window.addEventListener('resize', () => setDashboardMenu(false));

@@ -7,6 +7,7 @@ import {
   formatMoney,
   plantCard,
   safeImageUrl,
+  wishlistButton,
 } from '../ui.js';
 
 const homeCategoryFallback = ['Indoor plants', 'Outdoor plants', 'Low-light plants', 'Easy care'];
@@ -82,6 +83,7 @@ async function hydrateHomeCollections() {
             '<a class="btn btn-primary" href="/shop" data-link>Open the shop</a>',
           );
       featured.removeAttribute('aria-busy');
+      document.dispatchEvent(new window.CustomEvent('leafy:content-updated'));
     }
   } catch {
     // Keep the useful default collections when the catalogue is temporarily unavailable.
@@ -194,7 +196,7 @@ export async function plantPage(slug) {
         <div class="product-copy"><p class="eyebrow">${escapeHtml(plant.category_name)} · ${escapeHtml(plant.nursery_name)}</p><h1>${escapeHtml(plant.name)}</h1><p class="product-price">${formatMoney(plant.price, plant.currency)}</p><p class="lead">${escapeHtml(plant.description)}</p>
           <div class="attribute-grid"><div><small>Space</small><strong>${escapeHtml(plant.plant_type)}</strong></div><div><small>Light</small><strong>${escapeHtml(plant.light_level.replaceAll('_', ' '))}</strong></div><div><small>Availability</small><strong>${Number(plant.stock_quantity) ? `${plant.stock_quantity} in stock` : 'Out of stock'}</strong></div><div><small>Service area</small><strong>${escapeHtml(plant.service_area)}</strong></div></div>
           ${deliveryEstimateMarkup(plant.delivery_estimate)}
-          <div class="product-actions"><button class="btn btn-primary btn-lg" data-action="cart" data-plant-id="${escapeHtml(plant.id)}" ${Number(plant.stock_quantity) ? '' : 'disabled'}>Add to cart</button><button class="btn btn-outline-dark btn-lg" data-action="wishlist" data-plant-id="${escapeHtml(plant.id)}">Save to wishlist</button></div>
+          <div class="product-actions"><button class="btn btn-primary btn-lg" data-action="cart" data-plant-id="${escapeHtml(plant.id)}" ${Number(plant.stock_quantity) ? '' : 'disabled'}>Add to cart</button>${wishlistButton(plant, { withLabel: true })}</div>
           <div class="care-panels"><details open><summary>Care guidance</summary><p>${escapeHtml(plant.care_info)}</p></details><details><summary>Soil guidance</summary><p>${escapeHtml(plant.soil_info)}</p></details><p class="care-note">Care needs vary by species, climate, season and your home conditions.</p></div>
         </div>
       </section>`,
