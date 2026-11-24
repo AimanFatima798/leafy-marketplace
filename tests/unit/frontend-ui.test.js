@@ -102,10 +102,10 @@ describe('frontend output encoding', () => {
   });
 
   it('includes an idempotent, nursery-scoped twelve-plant sample catalogue seed', async () => {
-    const seed = await fs.readFile(
-      new URL('../../scripts/seed-sample-plants.js', import.meta.url),
-      'utf8',
-    );
+    const [seed, build] = await Promise.all([
+      fs.readFile(new URL('../../scripts/seed-sample-plants.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../scripts/build.js', import.meta.url), 'utf8'),
+    ]);
 
     expect(seed).toContain("const DEMO_NURSERY_SLUG = 'verdant-corner-demo';");
     expect(seed).toContain("'snake-plant-demo'");
@@ -119,6 +119,8 @@ describe('frontend output encoding', () => {
     expect(seed).toContain("'basil-seeds-demo'");
     expect(seed).toContain('ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)');
     expect(seed).not.toMatch(/DELETE FROM plants|DELETE FROM nurseries/i);
+    expect(build).toContain("process.env.SEED_SAMPLE_PLANTS_ON_BUILD === 'true'");
+    expect(build).toContain("await runNodeScript('scripts/seed-sample-plants.js')");
   });
 
   it('keeps guest shopping data minimal and removes shopping from customer navigation', async () => {
