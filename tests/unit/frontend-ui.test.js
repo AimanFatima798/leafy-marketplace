@@ -9,6 +9,13 @@ import {
 } from '../../public/js/ui.js';
 
 describe('frontend output encoding', () => {
+  it('links the primary navigation to the existing help and contact page', async () => {
+    const index = await fs.readFile(new URL('../../public/index.html', import.meta.url), 'utf8');
+
+    expect(index).toMatch(/<a class="nav-link" href="\/contact" data-link>Help<\/a>/);
+    expect(index).toContain('<a href="/contact" data-link>Help & contact</a>');
+  });
+
   it('escapes HTML metacharacters from database content', () => {
     expect(escapeHtml('<img src=x onerror=alert(1)>')).toBe('&lt;img src=x onerror=alert(1)&gt;');
   });
