@@ -13,6 +13,7 @@ describe('frontend output encoding', () => {
     const index = await fs.readFile(new URL('../../public/index.html', import.meta.url), 'utf8');
 
     expect(index).toMatch(/<a class="nav-link" href="\/contact" data-link>Help<\/a>/);
+    expect(index).not.toContain('href="/shop?focus=search"');
     expect(index).toContain('<a href="/contact" data-link>Help & contact</a>');
   });
 
