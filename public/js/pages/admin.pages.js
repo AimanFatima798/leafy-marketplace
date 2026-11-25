@@ -98,7 +98,7 @@ export async function adminPlantsPage(url) {
 export async function adminOrdersPage(url) {
   const requestedView = url.pathname.split('/').at(-1);
   const view = ['all', 'delivered', 'cancelled'].includes(requestedView) ? requestedView : 'active';
-  const { data, meta } = await api(`/admin/orders?pageSize=50&statusGroup=${view}`);
+  const { data, meta } = await loadAdminOrders(view);
   const viewDetails = {
     all: { title: 'All orders', active: '/admin/orders' },
     active: { title: 'Active orders', active: '/admin/orders' },
@@ -113,6 +113,16 @@ export async function adminOrdersPage(url) {
       `${orderFilterNavigation(view)}<div class="results-toolbar"><p>${meta.total} ${view === 'all' ? '' : `${view} `}order${meta.total === 1 ? '' : 's'}</p></div>${data.length ? `<section class="dashboard-card responsive-table"><table><thead><tr><th>Order ID</th><th>Customer</th><th>Nursery</th><th>Amount</th><th>Date</th><th>Status</th><th>Details</th></tr></thead><tbody>${data.map((order) => `<tr><td><strong>${escapeHtml(order.order_number)}</strong><small>Database ID: ${escapeHtml(order.id)}</small></td><td>${escapeHtml(order.customer_name)}<small>${escapeHtml(order.customer_email)}</small></td><td>${escapeHtml(order.nursery_names)}</td><td>${formatMoney(order.total_amount, order.currency)}</td><td>${formatDate(order.created_at)}</td><td>${orderStatusChip(order.status)}</td><td><a class="btn btn-sm btn-outline-dark" href="/admin/orders/${order.id}" data-link>View details</a></td></tr>`).join('')}</tbody></table></section>` : emptyView(`No ${view === 'all' ? '' : `${view} `}orders`, 'Orders will appear here automatically when their fulfilment status matches this section.')}`,
     ),
   };
+}
+
+async function loadAdminOrders(view) {
+  const path = `/admin/orders?pageSize=50&statusGroup=${view}`;
+  try {
+    return await api(path);
+  } catch (error) {
+    if (error.status < 500) throw error;
+    return api(path);
+  }
 }
 
 function orderFilterNavigation(activeView) {

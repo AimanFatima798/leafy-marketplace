@@ -237,6 +237,8 @@ describe('frontend output encoding', () => {
     expect(ui).toContain("working ${maximum === 1 ? 'day' : 'days'}");
     expect(ui).not.toMatch(/Sundays and public holidays excluded/);
     expect(adminPages).not.toMatch(/Delivery Holidays|delivery-holidays/);
+    expect(adminPages).toContain('const { data, meta } = await loadAdminOrders(view)');
+    expect(adminPages).toContain('if (error.status < 500) throw error');
     expect(app).not.toMatch(/admin\/delivery-holidays|delivery-holiday-status/);
     expect(holidayMigration).toContain("('Pakistan Day', 3, 23)");
     expect(holidayMigration).toContain("ENUM('calendar_days', 'working_days')");
