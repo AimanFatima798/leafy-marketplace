@@ -51,4 +51,22 @@ describe('error handler diagnostics', () => {
     const payload = context.response.json.mock.calls[0][0];
     expect(payload.error.details).toBeUndefined();
   });
+
+  it('returns a safe technical code to an authenticated administrator', () => {
+    const context = createContext('wrong-token-that-is-long-but-still-wrong');
+    context.request.identity = { role: 'admin' };
+
+    errorHandler(
+      Object.assign(new Error('sensitive failure text'), { code: 'ER_SAFE_DATABASE_CODE' }),
+      context.request,
+      context.response,
+      vi.fn(),
+    );
+
+    expect(context.response.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: expect.objectContaining({ details: { technicalCode: 'ER_SAFE_DATABASE_CODE' } }),
+      }),
+    );
+  });
 });

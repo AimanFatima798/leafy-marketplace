@@ -78,10 +78,12 @@ export function errorHandler(error, request, response, _next) {
       message: error?.message,
     }),
   );
-  const canViewDiagnostics = safelyEqual(
-    request.get('x-diagnostic-token'),
-    request.app.locals.environment.DATABASE_DIAGNOSTIC_TOKEN,
-  );
+  const canViewDiagnostics =
+    request.identity?.role === 'admin' ||
+    safelyEqual(
+      request.get('x-diagnostic-token'),
+      request.app.locals.environment.DATABASE_DIAGNOSTIC_TOKEN,
+    );
   const technicalCode =
     canViewDiagnostics && typeof error?.code === 'string'
       ? error.code
