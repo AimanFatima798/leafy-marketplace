@@ -268,7 +268,9 @@ export function createAdminRepository(database) {
     },
 
     async listOrders({ statusGroup, paymentStatus, search, pageSize, offset }) {
-      const conditions = [];
+      const conditions = [
+        'EXISTS (SELECT 1 FROM order_items list_oi WHERE list_oi.order_id = o.id)',
+      ];
       const parameters = [];
       if (orderStatusConditions[statusGroup]) {
         conditions.push(orderStatusConditions[statusGroup]);
@@ -295,16 +297,26 @@ export function createAdminRepository(database) {
                 o.payment_status, o.created_at,
                 COALESCE(u.name, goc.full_name, 'Guest customer') AS customer_name,
                 COALESCE(u.email, goc.email, 'Guest checkout') AS customer_email,
-                GROUP_CONCAT(DISTINCT n.name ORDER BY n.name SEPARATOR ', ') AS nursery_names,
-                GROUP_CONCAT(oi.status ORDER BY oi.id) AS item_statuses,
-                SUM(oi.quantity) AS item_count
+                (
+                  SELECT GROUP_CONCAT(DISTINCT item_nursery.name ORDER BY item_nursery.name SEPARATOR ', ')
+                  FROM order_items nursery_item
+                  INNER JOIN nurseries item_nursery ON item_nursery.id = nursery_item.nursery_id
+                  WHERE nursery_item.order_id = o.id
+                ) AS nursery_names,
+                (
+                  SELECT GROUP_CONCAT(status_item.status ORDER BY status_item.id)
+                  FROM order_items status_item
+                  WHERE status_item.order_id = o.id
+                ) AS item_statuses,
+                (
+                  SELECT SUM(quantity_item.quantity)
+                  FROM order_items quantity_item
+                  WHERE quantity_item.order_id = o.id
+                ) AS item_count
          FROM orders o
          LEFT JOIN users u ON u.id = o.user_id
          LEFT JOIN guest_order_contacts goc ON goc.order_id = o.id
-         INNER JOIN order_items oi ON oi.order_id = o.id
-         INNER JOIN nurseries n ON n.id = oi.nursery_id
          ${where}
-         GROUP BY o.id
          ORDER BY o.created_at DESC, o.id DESC
          LIMIT ? OFFSET ?`,
         [...parameters, pageSize, offset],

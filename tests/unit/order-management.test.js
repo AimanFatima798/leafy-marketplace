@@ -20,7 +20,11 @@ describe('admin order grouping', () => {
       offset: 0,
     });
 
-    expect(execute.mock.calls[0][0]).toContain('GROUP_CONCAT(DISTINCT n.name');
+    expect(execute.mock.calls[0][0]).toContain('GROUP_CONCAT(DISTINCT item_nursery.name');
+    expect(execute.mock.calls[0][0]).not.toContain('GROUP BY o.id');
+    expect(execute.mock.calls[0][0]).toContain(
+      'EXISTS (SELECT 1 FROM order_items list_oi WHERE list_oi.order_id = o.id)',
+    );
     expect(execute.mock.calls[0][0]).toContain('status_oi.order_id = o.id');
     expect(execute.mock.calls[0][0]).toContain(fragment);
     expect(execute.mock.calls[1][0]).toContain('status_oi.order_id = o.id');
