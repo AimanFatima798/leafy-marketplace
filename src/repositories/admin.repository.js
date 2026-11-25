@@ -281,8 +281,8 @@ export function createAdminRepository(database) {
       }
       if (search) {
         conditions.push(`(
-          o.order_number LIKE ? OR COALESCE(u.name, goc.full_name) LIKE ? OR
-          COALESCE(u.email, goc.email) LIKE ? OR
+          o.order_number LIKE ? OR COALESCE(u.name, o.delivery_name) LIKE ? OR
+          COALESCE(u.email, '') LIKE ? OR
           EXISTS (
             SELECT 1 FROM order_items search_oi
             INNER JOIN nurseries search_n ON search_n.id = search_oi.nursery_id
@@ -295,8 +295,8 @@ export function createAdminRepository(database) {
       const [items] = await database.execute(
         `SELECT o.id, o.order_number, o.total_amount, o.currency, o.payment_method,
                 o.payment_status, o.created_at,
-                COALESCE(u.name, goc.full_name, 'Guest customer') AS customer_name,
-                COALESCE(u.email, goc.email, 'Guest checkout') AS customer_email,
+                COALESCE(u.name, o.delivery_name, 'Guest customer') AS customer_name,
+                COALESCE(u.email, 'Guest checkout') AS customer_email,
                 (
                   SELECT GROUP_CONCAT(DISTINCT item_nursery.name ORDER BY item_nursery.name SEPARATOR ', ')
                   FROM order_items nursery_item
@@ -315,7 +315,6 @@ export function createAdminRepository(database) {
                 ) AS item_count
          FROM orders o
          LEFT JOIN users u ON u.id = o.user_id
-         LEFT JOIN guest_order_contacts goc ON goc.order_id = o.id
          ${where}
          ORDER BY o.created_at DESC, o.id DESC
          LIMIT ? OFFSET ?`,
@@ -325,7 +324,6 @@ export function createAdminRepository(database) {
         `SELECT COUNT(*) AS total
          FROM orders o
          LEFT JOIN users u ON u.id = o.user_id
-         LEFT JOIN guest_order_contacts goc ON goc.order_id = o.id
          ${where}`,
         parameters,
       );
@@ -349,11 +347,10 @@ export function createAdminRepository(database) {
                     ORDER BY pt.verified_at DESC, pt.id DESC LIMIT 1
                   ) AS payment_provider,
                   u.id AS customer_id,
-                  COALESCE(u.name, goc.full_name, 'Guest customer') AS customer_name,
-                  COALESCE(u.email, goc.email, 'Guest checkout') AS customer_email
+                  COALESCE(u.name, o.delivery_name, 'Guest customer') AS customer_name,
+                  COALESCE(u.email, 'Guest checkout') AS customer_email
            FROM orders o
            LEFT JOIN users u ON u.id = o.user_id
-           LEFT JOIN guest_order_contacts goc ON goc.order_id = o.id
            WHERE o.id = ? LIMIT 1`,
           [orderId],
         );

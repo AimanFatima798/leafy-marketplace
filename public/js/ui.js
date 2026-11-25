@@ -92,7 +92,7 @@ export function emptyView(title, message, action = '') {
 
 export function errorView(error) {
   const technicalCode = error.details?.technicalCode;
-  return `<div class="alert alert-danger" role="alert"><strong>We couldn't complete that.</strong><p class="mb-0">${escapeHtml(error.message ?? 'Please try again.')}</p>${technicalCode ? `<small>Technical code: ${escapeHtml(technicalCode)}</small>` : ''}${error.requestId ? `<small>Request ${escapeHtml(error.requestId)}</small>` : ''}</div>`;
+  return `<div class="alert alert-danger" role="alert"><strong>We couldn't complete that.</strong><p class="mb-0">${escapeHtml(error.message ?? 'Please try again.')}</p>${technicalCode ? `<small class="d-block">Technical code: ${escapeHtml(technicalCode)}</small>` : ''}${error.requestId ? `<small class="d-block">Request ${escapeHtml(error.requestId)}</small>` : ''}</div>`;
 }
 
 export function plantCard(plant, options = {}) {

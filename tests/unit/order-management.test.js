@@ -25,6 +25,8 @@ describe('admin order grouping', () => {
     expect(execute.mock.calls[0][0]).toContain(
       'EXISTS (SELECT 1 FROM order_items list_oi WHERE list_oi.order_id = o.id)',
     );
+    expect(execute.mock.calls[0][0]).not.toContain('guest_order_contacts');
+    expect(execute.mock.calls[1][0]).not.toContain('guest_order_contacts');
     expect(execute.mock.calls[0][0]).toContain('status_oi.order_id = o.id');
     expect(execute.mock.calls[0][0]).toContain(fragment);
     expect(execute.mock.calls[1][0]).toContain('status_oi.order_id = o.id');
