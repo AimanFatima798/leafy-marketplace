@@ -65,6 +65,19 @@ export function errorHandler(error, request, response, _next) {
   }
 
   request.log?.error({ err: error }, 'Unhandled request error');
+  // Keep a minimal platform-visible record when the configured logger suppresses error entries.
+  console.error(
+    JSON.stringify({
+      event: 'unhandled_request_error',
+      requestId: request.id,
+      method: request.method,
+      path: request.path,
+      errorName: error?.name,
+      errorCode: error?.code,
+      sqlState: error?.sqlState,
+      message: error?.message,
+    }),
+  );
   const canViewDiagnostics = safelyEqual(
     request.get('x-diagnostic-token'),
     request.app.locals.environment.DATABASE_DIAGNOSTIC_TOKEN,
