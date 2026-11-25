@@ -203,6 +203,8 @@ describe('frontend output encoding', () => {
       shoppingPages,
       nurseryPages,
       adminPages,
+      ui,
+      app,
       styles,
       migration,
       holidayMigration,
@@ -211,6 +213,8 @@ describe('frontend output encoding', () => {
       fs.readFile(new URL('../../public/js/pages/shopping.pages.js', import.meta.url), 'utf8'),
       fs.readFile(new URL('../../public/js/pages/nursery.pages.js', import.meta.url), 'utf8'),
       fs.readFile(new URL('../../public/js/pages/admin.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/ui.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
       fs.readFile(new URL('../../public/css/styles.css', import.meta.url), 'utf8'),
       fs.readFile(
         new URL('../../database/migrations/005_delivery_estimates.sql', import.meta.url),
@@ -230,7 +234,10 @@ describe('frontend output encoding', () => {
     expect(styles).toContain('.delivery-estimate');
     expect(migration).toContain('delivery_min_days TINYINT UNSIGNED NOT NULL DEFAULT 3');
     expect(migration).toContain('estimated_delivery_start_date DATE NULL');
-    expect(adminPages).toContain("api('/admin/delivery-holidays')");
+    expect(ui).toContain("working ${maximum === 1 ? 'day' : 'days'}");
+    expect(ui).not.toMatch(/Sundays and public holidays excluded/);
+    expect(adminPages).not.toMatch(/Delivery Holidays|delivery-holidays/);
+    expect(app).not.toMatch(/admin\/delivery-holidays|delivery-holiday-status/);
     expect(holidayMigration).toContain("('Pakistan Day', 3, 23)");
     expect(holidayMigration).toContain("ENUM('calendar_days', 'working_days')");
   });

@@ -57,7 +57,6 @@ import {
 } from './plant-images.js';
 import {
   adminCategoriesPage,
-  adminDeliveryHolidaysPage,
   adminNurseriesPage,
   adminOrderDetailPage,
   adminOrdersPage,
@@ -162,7 +161,6 @@ const routes = [
   [/^\/admin$/, () => adminOverviewPage()],
   [/^\/admin\/nurseries$/, (url) => adminNurseriesPage(url)],
   [/^\/admin\/categories$/, () => adminCategoriesPage()],
-  [/^\/admin\/delivery-holidays$/, () => adminDeliveryHolidaysPage()],
   [/^\/admin\/plants$/, (url) => adminPlantsPage(url)],
   [/^\/admin\/orders$/, (url) => adminOrdersPage(url)],
   [/^\/admin\/orders\/(all|delivered|cancelled)$/, (url) => adminOrdersPage(url)],
@@ -664,22 +662,6 @@ async function handleForm(event) {
         });
         toast('Category created.');
         return render();
-      case 'delivery-holiday':
-        await api('/admin/delivery-holidays', {
-          method: 'POST',
-          body: {
-            name: values.name,
-            ...(values.holidayDate ? { holidayDate: values.holidayDate } : {}),
-            ...(values.recurringMonth
-              ? {
-                  recurringMonth: Number(values.recurringMonth),
-                  recurringDay: Number(values.recurringDay),
-                }
-              : {}),
-          },
-        });
-        toast('Delivery holiday added.');
-        return render();
       default:
         break;
     }
@@ -847,14 +829,6 @@ async function handleAction(event) {
         method: 'PATCH',
         body: { isActive: button.dataset.active !== 'true' },
       });
-      return render();
-    }
-    if (action === 'delivery-holiday-status') {
-      await api(`/admin/delivery-holidays/${button.dataset.holidayId}`, {
-        method: 'PATCH',
-        body: { isActive: button.dataset.active !== 'true' },
-      });
-      toast('Delivery holiday updated.');
       return render();
     }
     if (action === 'user-status') {

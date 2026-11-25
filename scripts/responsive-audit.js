@@ -57,7 +57,6 @@ const routeGroups = {
     '/admin/users',
     '/admin/nurseries',
     '/admin/categories',
-    '/admin/delivery-holidays',
     '/admin/plants',
     '/admin/orders',
     '/admin/orders/all',

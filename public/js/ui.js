@@ -60,15 +60,11 @@ export function formatDeliveryDateRange(startDate, endDate) {
 
 export function deliveryEstimateMarkup(estimate, { compact = false } = {}) {
   if (!estimate?.startDate || !estimate?.endDate) return '';
-  const minimum = Number(estimate.minDays);
   const maximum = Number(estimate.maxDays);
-  const duration = minimum === maximum ? `${minimum} days` : `${minimum}–${maximum} days`;
-  const schedule = estimate.workingDays
-    ? `Within ${duration} · Sundays and public holidays excluded`
-    : `Within ${duration}`;
+  const duration = `${maximum} working ${maximum === 1 ? 'day' : 'days'}`;
   return `<section class="delivery-estimate ${compact ? 'delivery-estimate-compact' : ''}" aria-label="Estimated delivery information">
     <svg class="delivery-estimate-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h11v10H3zM14 10h3.5l3.5 3.5v3H14zM6.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg>
-    <div><strong>Estimated delivery: ${escapeHtml(formatDeliveryDateRange(estimate.startDate, estimate.endDate))}</strong><span>Standard delivery · ${escapeHtml(schedule)}</span></div>
+    <div><strong>Estimated delivery: ${escapeHtml(formatDeliveryDateRange(estimate.startDate, estimate.endDate))}</strong><span>Standard delivery · Within ${escapeHtml(duration)}</span></div>
   </section>`;
 }
 
