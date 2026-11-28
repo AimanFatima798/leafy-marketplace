@@ -4,19 +4,59 @@ import { createGardenRepository } from '../../src/repositories/garden.repository
 import { createGardenService } from '../../src/services/garden.service.js';
 
 describe('reminder recurrence', () => {
-  it('uses UTC calendar days across month and leap-year boundaries', () => {
+  it('keeps the selected time across month and leap-year boundaries', () => {
     expect(nextReminderDate(new Date('2028-02-28T10:30:00.000Z'), 2).toISOString()).toBe(
       '2028-03-01T10:30:00.000Z',
     );
   });
 
+  it('keeps a seven-day reminder on its original time when completed late', () => {
+    expect(
+      nextReminderDate('2026-11-28T08:49:00.000Z', 7, '2026-11-29T14:15:00.000Z').toISOString(),
+    ).toBe('2026-12-05T08:49:00.000Z');
+  });
+
+  it('skips missed occurrences but preserves the original cadence and time', () => {
+    expect(
+      nextReminderDate('2026-11-01T08:49:00.000Z', 7, '2026-11-20T18:00:00.000Z').toISOString(),
+    ).toBe('2026-11-22T08:49:00.000Z');
+  });
+
   it('rejects unsafe recurrence intervals', () => {
     expect(() => nextReminderDate(new Date(), 0)).toThrow('between 1 and 3650');
-    expect(() => nextReminderDate('invalid', 7)).toThrow('Invalid completion date');
+    expect(() => nextReminderDate('invalid', 7)).toThrow('Invalid scheduled date');
+    expect(() => nextReminderDate(new Date(), 7, 'invalid')).toThrow('Invalid completion date');
   });
 });
 
 describe('garden service', () => {
+  it('reschedules from the previous due time instead of the completion time', async () => {
+    const dueAt = new Date('2026-11-28T08:49:00.000Z');
+    const completedAt = new Date('2026-11-29T14:15:00.000Z');
+    const connection = {
+      beginTransaction: vi.fn(),
+      execute: vi
+        .fn()
+        .mockResolvedValueOnce([[{ id: 8, next_due_at: dueAt, is_active: true, interval_days: 7 }]])
+        .mockResolvedValueOnce([{}]),
+      commit: vi.fn(),
+      rollback: vi.fn(),
+      release: vi.fn(),
+    };
+
+    await createGardenRepository({
+      getConnection: vi.fn().mockResolvedValue(connection),
+    }).completeReminder({
+      userId: '3',
+      reminderId: '8',
+      expectedDueAt: dueAt,
+      completedAt,
+    });
+
+    expect(connection.execute.mock.calls[1][1][1].toISOString()).toBe('2026-12-05T08:49:00.000Z');
+    expect(connection.commit).toHaveBeenCalledOnce();
+  });
+
   it('serializes delivered purchase identifiers for the garden dropdown', async () => {
     const repository = {
       listEligiblePurchases: vi.fn().mockResolvedValue([

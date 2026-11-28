@@ -206,7 +206,11 @@ export function createGardenRepository(database) {
           await connection.rollback();
           return { error: 'stale', nextDueAt: reminder.next_due_at };
         }
-        const nextDueAt = nextReminderDate(completedAt, Number(reminder.interval_days));
+        const nextDueAt = nextReminderDate(
+          reminder.next_due_at,
+          Number(reminder.interval_days),
+          completedAt,
+        );
         await connection.execute(
           `UPDATE care_reminders
            SET last_completed_at = ?, next_due_at = ?

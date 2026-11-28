@@ -147,6 +147,23 @@ function setReminderTitleMode(select, { focus = false } = {}) {
   if (isCustom && focus) customInput.focus();
 }
 
+function updateReminderScheduleSummary(form) {
+  const summary = form?.querySelector('[data-reminder-schedule-summary]');
+  const intervalDays = Number(form?.elements.intervalDays?.value);
+  const dueAt = new Date(form?.elements.nextDueAt?.value ?? '');
+  if (!summary) return;
+  if (!Number.isInteger(intervalDays) || intervalDays < 1 || Number.isNaN(dueAt.getTime())) {
+    summary.textContent =
+      'Choose the repeat days and first reminder time. Future reminders will stay at the same time.';
+    return;
+  }
+  const time = new Intl.DateTimeFormat(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(dueAt);
+  summary.textContent = `Repeats every ${intervalDays} day${intervalDays === 1 ? '' : 's'} at ${time}.`;
+}
+
 const routes = [
   [/^\/$/, () => homePage()],
   [/^\/shop$/, (url) => shopPage(url)],
@@ -946,6 +963,12 @@ document.addEventListener('change', (event) => {
   const form = event.target.closest('form[data-navigation-form]');
   if (form && form.dataset.shopFilterForm === undefined && event.target.matches('select')) {
     form.requestSubmit();
+  }
+});
+
+document.addEventListener('input', (event) => {
+  if (event.target.matches('[data-reminder-interval], [data-reminder-due]')) {
+    updateReminderScheduleSummary(event.target.form);
   }
 });
 
