@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import webPush from 'web-push';
+import * as webPush from 'web-push';
 
 const vapid = webPush.generateVAPIDKeys();
 process.stdout.write(`VAPID_PUBLIC_KEY=${vapid.publicKey}\n`);
