@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nextReminderDate } from '../../src/lib/reminders.js';
+import { createGardenRepository } from '../../src/repositories/garden.repository.js';
 import { createGardenService } from '../../src/services/garden.service.js';
 
 describe('reminder recurrence', () => {
@@ -16,6 +17,39 @@ describe('reminder recurrence', () => {
 });
 
 describe('garden service', () => {
+  it('serializes delivered purchase identifiers for the garden dropdown', async () => {
+    const repository = {
+      listEligiblePurchases: vi.fn().mockResolvedValue([
+        {
+          source_order_item_id: 19,
+          plant_id: 4,
+          plant_name: 'Peace Lily',
+          quantity: 1,
+        },
+      ]),
+    };
+
+    await expect(createGardenService(repository).eligiblePurchases('3')).resolves.toEqual([
+      {
+        source_order_item_id: '19',
+        plant_id: '4',
+        plant_name: 'Peace Lily',
+        quantity: 1,
+      },
+    ]);
+  });
+
+  it('queries only unclaimed delivered items owned by the customer', async () => {
+    const execute = vi.fn().mockResolvedValue([[]]);
+
+    await createGardenRepository({ execute }).listEligiblePurchases('3');
+
+    expect(execute).toHaveBeenCalledWith(
+      expect.stringContaining("o.user_id = ? AND oi.status = 'delivered' AND gp.id IS NULL"),
+      ['3'],
+    );
+  });
+
   it('rejects order items not delivered to the current customer', async () => {
     const repository = {
       createGardenPlant: vi.fn().mockResolvedValue({ error: 'ineligible_purchase' }),

@@ -360,6 +360,19 @@ describe('frontend output encoding', () => {
     expect(app).toContain('uploadPlantImages(form)');
   });
 
+  it('offers delivered purchases and a manual plant name in My Garden', async () => {
+    const [pages, app] = await Promise.all([
+      fs.readFile(new URL('../../public/js/pages/customer.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
+    ]);
+
+    expect(pages).toContain("api('/garden/eligible-purchases')");
+    expect(pages).toContain('Choose from delivered plants');
+    expect(pages).toContain('Plant name<input name="nickname"');
+    expect(pages).not.toContain('Delivered order item ID');
+    expect(app).toContain("event.target.matches('[data-garden-purchase]')");
+  });
+
   it('stores image URLs and metadata without binary image columns', async () => {
     const migration = await fs.readFile(
       new URL('../../database/migrations/003_plant_image_uploads.sql', import.meta.url),

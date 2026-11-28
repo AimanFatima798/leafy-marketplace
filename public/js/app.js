@@ -891,6 +891,23 @@ document.addEventListener('submit', (event) => {
 
 document.addEventListener('change', (event) => {
   if (handlePlantImageChange(event)) return;
+  if (event.target.matches('[data-garden-purchase]')) {
+    const select = event.target;
+    const option = select.selectedOptions[0];
+    const nameInput = select.form?.elements.nickname;
+    const acquiredAtInput = select.form?.elements.acquiredAt;
+    const previousAutofill = nameInput?.dataset.autofilledName ?? '';
+    if (nameInput && option?.dataset.plantName) {
+      if (!nameInput.value.trim() || nameInput.value === previousAutofill) {
+        nameInput.value = option.dataset.plantName;
+        nameInput.dataset.autofilledName = option.dataset.plantName;
+      }
+      if (acquiredAtInput && !acquiredAtInput.value && option.dataset.deliveredDate) {
+        acquiredAtInput.value = option.dataset.deliveredDate;
+      }
+    }
+    return;
+  }
   if (event.target.matches('.product-quantity-input')) {
     syncProductQuantity(event.target);
     return;

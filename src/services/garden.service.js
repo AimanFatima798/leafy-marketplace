@@ -21,6 +21,9 @@ function notFound(entity) {
 
 export function createGardenService(repository, clock = () => new Date()) {
   return {
+    async eligiblePurchases(userId) {
+      return (await repository.listEligiblePurchases(userId)).map(serialize);
+    },
     async garden(userId) {
       return (await repository.listGarden(userId)).map(serialize);
     },

@@ -19,6 +19,12 @@ export function createGardenRouter({ service }) {
   router.use('/reminders', requireRole('customer'));
 
   router.get(
+    '/garden/eligible-purchases',
+    asyncHandler(async (request, response) => {
+      sendSuccess(response, await service.eligiblePurchases(request.identity.id));
+    }),
+  );
+  router.get(
     '/garden',
     asyncHandler(async (request, response) => {
       sendSuccess(response, await service.garden(request.identity.id));

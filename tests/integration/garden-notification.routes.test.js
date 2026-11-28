@@ -22,6 +22,7 @@ function context(identity) {
   };
   const gardenService = {
     garden: vi.fn().mockResolvedValue([]),
+    eligiblePurchases: vi.fn().mockResolvedValue([]),
     addGardenPlant: vi.fn(),
     updateGardenPlant: vi.fn(),
     deleteGardenPlant: vi.fn(),
@@ -61,6 +62,27 @@ async function signIn(agent) {
 }
 
 describe('garden and notification routes', () => {
+  it('lists delivered garden purchases for the signed-in customer', async () => {
+    const { app, gardenService } = context({
+      id: 3,
+      name: 'Customer',
+      email: 'customer@example.com',
+      role: 'customer',
+      status: 'active',
+    });
+    gardenService.eligiblePurchases.mockResolvedValue([
+      { source_order_item_id: '12', plant_name: 'Snake Plant' },
+    ]);
+    const agent = request.agent(app);
+    await signIn(agent);
+
+    const response = await agent.get('/api/v1/garden/eligible-purchases');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual([{ source_order_item_id: '12', plant_name: 'Snake Plant' }]);
+    expect(gardenService.eligiblePurchases).toHaveBeenCalledWith('3');
+  });
+
   it('prevents nursery owners from reading customer gardens', async () => {
     const { app, gardenService } = context({
       id: 5,

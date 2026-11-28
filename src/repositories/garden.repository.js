@@ -2,6 +2,29 @@ import { nextReminderDate } from '../lib/reminders.js';
 
 export function createGardenRepository(database) {
   return {
+    async listEligiblePurchases(userId) {
+      const [rows] = await database.execute(
+        `SELECT oi.id AS source_order_item_id, oi.plant_id,
+                oi.product_name_snapshot AS plant_name, oi.quantity,
+                oi.updated_at AS delivered_at,
+                (
+                  SELECT pi.image_url
+                  FROM plant_images pi
+                  WHERE pi.plant_id = oi.plant_id
+                  ORDER BY pi.sort_order, pi.id
+                  LIMIT 1
+                ) AS image_url
+         FROM order_items oi
+         INNER JOIN orders o ON o.id = oi.order_id
+         LEFT JOIN garden_plants gp
+           ON gp.user_id = o.user_id AND gp.source_order_item_id = oi.id
+         WHERE o.user_id = ? AND oi.status = 'delivered' AND gp.id IS NULL
+         ORDER BY oi.updated_at DESC, oi.id DESC`,
+        [userId],
+      );
+      return rows;
+    },
+
     async listGarden(userId) {
       const [rows] = await database.execute(
         `SELECT gp.id, gp.plant_id, gp.source_order_item_id, gp.nickname, gp.acquired_at,
