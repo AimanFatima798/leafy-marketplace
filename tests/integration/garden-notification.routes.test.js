@@ -119,7 +119,7 @@ describe('garden and notification routes', () => {
         gardenPlantId: '2',
         type: 'watering',
         title: 'Water gently',
-        intervalDays: 0,
+        durationDays: 0,
         nextDueAt: '2026-12-01T10:00:00.000Z',
       });
 

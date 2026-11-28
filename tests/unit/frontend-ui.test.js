@@ -385,9 +385,10 @@ describe('frontend output encoding', () => {
     expect(app).toContain("title: values.type === 'custom' ? values.customTitle : values.title");
     expect(app).toContain('customInput.required = isCustom');
     expect(pages).toContain('First reminder date and time');
-    expect(pages).toContain('Future reminders will stay at the same time.');
+    expect(pages).toContain('Remind me daily for how many days?');
+    expect(pages).toContain('remaining_days');
     expect(app).toContain('updateReminderScheduleSummary');
-    expect(app).toContain('Repeats every ${intervalDays} day');
+    expect(app).toContain('Reminds you daily at ${time} for ${durationDays} day');
   });
 
   it('stores image URLs and metadata without binary image columns', async () => {

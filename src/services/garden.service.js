@@ -6,7 +6,7 @@ function serialize(value) {
     if (result[key] !== undefined && result[key] !== null) result[key] = String(result[key]);
   }
   if (result.reminder_count !== undefined) result.reminder_count = Number(result.reminder_count);
-  if (result.interval_days !== undefined) result.interval_days = Number(result.interval_days);
+  if (result.remaining_days !== undefined) result.remaining_days = Number(result.remaining_days);
   if (result.is_active !== undefined) result.is_active = Boolean(result.is_active);
   return result;
 }

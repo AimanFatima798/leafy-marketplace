@@ -96,7 +96,7 @@ export function createGardenRouter({ service }) {
           gardenPlantId: idSchema,
           type: z.enum(['watering', 'fertilizing', 'inspection', 'custom']),
           title: z.string().trim().min(2).max(120),
-          intervalDays: z.coerce.number().int().min(1).max(3650),
+          durationDays: z.coerce.number().int().min(1).max(3650),
           nextDueAt: z.coerce.date(),
         })
         .parse(request.body);
@@ -111,7 +111,7 @@ export function createGardenRouter({ service }) {
         .object({
           type: z.enum(['watering', 'fertilizing', 'inspection', 'custom']).optional(),
           title: z.string().trim().min(2).max(120).optional(),
-          intervalDays: z.coerce.number().int().min(1).max(3650).optional(),
+          durationDays: z.coerce.number().int().min(1).max(3650).optional(),
           nextDueAt: z.coerce.date().optional(),
           isActive: z.boolean().optional(),
         })

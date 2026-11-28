@@ -37,7 +37,9 @@ describe('garden service', () => {
       beginTransaction: vi.fn(),
       execute: vi
         .fn()
-        .mockResolvedValueOnce([[{ id: 8, next_due_at: dueAt, is_active: true, interval_days: 7 }]])
+        .mockResolvedValueOnce([
+          [{ id: 8, next_due_at: dueAt, is_active: true, remaining_days: 7 }],
+        ])
         .mockResolvedValueOnce([{}]),
       commit: vi.fn(),
       rollback: vi.fn(),
@@ -53,8 +55,37 @@ describe('garden service', () => {
       completedAt,
     });
 
-    expect(connection.execute.mock.calls[1][1][1].toISOString()).toBe('2026-12-05T08:49:00.000Z');
+    expect(connection.execute.mock.calls[1][1][1].toISOString()).toBe('2026-11-30T08:49:00.000Z');
     expect(connection.commit).toHaveBeenCalledOnce();
+  });
+
+  it('finishes a daily reminder after its final remaining day', async () => {
+    const dueAt = new Date('2026-11-28T08:49:00.000Z');
+    const completedAt = new Date('2026-11-28T09:00:00.000Z');
+    const connection = {
+      beginTransaction: vi.fn(),
+      execute: vi
+        .fn()
+        .mockResolvedValueOnce([
+          [{ id: 8, next_due_at: dueAt, is_active: true, remaining_days: 1 }],
+        ])
+        .mockResolvedValueOnce([{}]),
+      commit: vi.fn(),
+      rollback: vi.fn(),
+      release: vi.fn(),
+    };
+
+    const result = await createGardenRepository({
+      getConnection: vi.fn().mockResolvedValue(connection),
+    }).completeReminder({
+      userId: '3',
+      reminderId: '8',
+      expectedDueAt: dueAt,
+      completedAt,
+    });
+
+    expect(result).toMatchObject({ remainingDays: 0, isActive: false, nextDueAt: null });
+    expect(connection.execute.mock.calls[1][0]).toContain('is_active = FALSE');
   });
 
   it('serializes delivered purchase identifiers for the garden dropdown', async () => {

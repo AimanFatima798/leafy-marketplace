@@ -149,19 +149,18 @@ function setReminderTitleMode(select, { focus = false } = {}) {
 
 function updateReminderScheduleSummary(form) {
   const summary = form?.querySelector('[data-reminder-schedule-summary]');
-  const intervalDays = Number(form?.elements.intervalDays?.value);
+  const durationDays = Number(form?.elements.durationDays?.value);
   const dueAt = new Date(form?.elements.nextDueAt?.value ?? '');
   if (!summary) return;
-  if (!Number.isInteger(intervalDays) || intervalDays < 1 || Number.isNaN(dueAt.getTime())) {
-    summary.textContent =
-      'Choose the repeat days and first reminder time. Future reminders will stay at the same time.';
+  if (!Number.isInteger(durationDays) || durationDays < 1 || Number.isNaN(dueAt.getTime())) {
+    summary.textContent = 'Choose how many days you need the reminder and the first reminder time.';
     return;
   }
   const time = new Intl.DateTimeFormat(undefined, {
     hour: 'numeric',
     minute: '2-digit',
   }).format(dueAt);
-  summary.textContent = `Repeats every ${intervalDays} day${intervalDays === 1 ? '' : 's'} at ${time}.`;
+  summary.textContent = `Reminds you daily at ${time} for ${durationDays} day${durationDays === 1 ? '' : 's'}.`;
 }
 
 const routes = [
@@ -597,7 +596,7 @@ async function handleForm(event) {
             gardenPlantId: values.gardenPlantId,
             type: values.type,
             title: values.type === 'custom' ? values.customTitle : values.title,
-            intervalDays: Number(values.intervalDays),
+            durationDays: Number(values.durationDays),
             nextDueAt: new Date(values.nextDueAt).toISOString(),
           },
         });
@@ -967,7 +966,7 @@ document.addEventListener('change', (event) => {
 });
 
 document.addEventListener('input', (event) => {
-  if (event.target.matches('[data-reminder-interval], [data-reminder-due]')) {
+  if (event.target.matches('[data-reminder-duration], [data-reminder-due]')) {
     updateReminderScheduleSummary(event.target.form);
   }
 });
