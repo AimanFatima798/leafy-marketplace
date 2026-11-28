@@ -95,15 +95,16 @@ const environmentSchema = z
         path: ['VAPID_PUBLIC_KEY'],
       });
     }
-    if (
-      environment.PUSH_SUBSCRIPTION_ENCRYPTION_KEY &&
-      Buffer.from(environment.PUSH_SUBSCRIPTION_ENCRYPTION_KEY, 'base64').length !== 32
-    ) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'PUSH_SUBSCRIPTION_ENCRYPTION_KEY must decode to exactly 32 bytes',
-        path: ['PUSH_SUBSCRIPTION_ENCRYPTION_KEY'],
-      });
+    if (environment.PUSH_SUBSCRIPTION_ENCRYPTION_KEY) {
+      const keyText = environment.PUSH_SUBSCRIPTION_ENCRYPTION_KEY;
+      const keyEncoding = /^[a-f0-9]{64}$/i.test(keyText) ? 'hex' : 'base64';
+      if (Buffer.from(keyText, keyEncoding).length !== 32) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'PUSH_SUBSCRIPTION_ENCRYPTION_KEY must contain exactly 32 bytes',
+          path: ['PUSH_SUBSCRIPTION_ENCRYPTION_KEY'],
+        });
+      }
     }
     if (
       environment.VAPID_SUBJECT &&

@@ -63,6 +63,16 @@ describe('encrypted push subscriptions', () => {
     expect(decryptPushSubscription(encrypted, key)).toEqual(subscription);
     expect(subscriptionEndpointHash(subscription.endpoint)).toHaveLength(64);
   });
+
+  it('accepts a cryptographically equivalent 64-character hex key', () => {
+    const key = crypto.randomBytes(32).toString('hex');
+    const subscription = {
+      endpoint: 'https://push.example.test/device',
+      keys: { p256dh: 'public-key', auth: 'auth-secret' },
+    };
+    const encrypted = encryptPushSubscription(subscription, key);
+    expect(decryptPushSubscription(encrypted, key)).toEqual(subscription);
+  });
 });
 
 describe('durable reminder dispatch queue', () => {

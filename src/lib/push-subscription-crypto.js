@@ -1,9 +1,10 @@
 import crypto from 'node:crypto';
 
 function encryptionKey(encodedKey) {
-  const key = Buffer.from(encodedKey, 'base64');
+  const encoding = /^[a-f0-9]{64}$/i.test(encodedKey) ? 'hex' : 'base64';
+  const key = Buffer.from(encodedKey, encoding);
   if (key.length !== 32)
-    throw new Error('PUSH_SUBSCRIPTION_ENCRYPTION_KEY must decode to 32 bytes');
+    throw new Error('PUSH_SUBSCRIPTION_ENCRYPTION_KEY must contain exactly 32 bytes');
   return key;
 }
 
