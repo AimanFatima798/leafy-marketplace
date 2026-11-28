@@ -30,6 +30,19 @@ describe('reminder recurrence', () => {
 });
 
 describe('garden service', () => {
+  it('converts legacy interval jumps to a daily due date for only the current customer', async () => {
+    const execute = vi.fn().mockResolvedValueOnce([{}]).mockResolvedValueOnce([[]]);
+
+    await createGardenRepository({ execute }).listReminders('3', { includeInactive: false });
+
+    expect(execute.mock.calls[0][0]).toContain(
+      'DATE_SUB(cr.next_due_at, INTERVAL (cr.interval_days - 1) DAY)',
+    );
+    expect(execute.mock.calls[0][0]).toContain('WHERE gp.user_id = ?');
+    expect(execute.mock.calls[0][1]).toEqual(['3']);
+    expect(execute.mock.calls[1][0]).toContain('cr.interval_days AS remaining_days');
+  });
+
   it('reschedules from the previous due time instead of the completion time', async () => {
     const dueAt = new Date('2026-11-28T08:49:00.000Z');
     const completedAt = new Date('2026-11-29T14:15:00.000Z');

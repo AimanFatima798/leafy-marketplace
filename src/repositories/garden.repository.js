@@ -124,8 +124,20 @@ export function createGardenRepository(database) {
     },
 
     async listReminders(userId, { includeInactive }) {
+      await database.execute(
+        `UPDATE care_reminders cr
+         INNER JOIN garden_plants gp ON gp.id = cr.garden_plant_id
+         SET cr.next_due_at = DATE_SUB(cr.next_due_at, INTERVAL (cr.interval_days - 1) DAY)
+         WHERE gp.user_id = ?
+           AND cr.is_active = TRUE
+           AND cr.last_completed_at IS NOT NULL
+           AND cr.interval_days > 1
+           AND cr.next_due_at > DATE_ADD(cr.last_completed_at, INTERVAL 1 DAY)`,
+        [userId],
+      );
       const [rows] = await database.execute(
-        `SELECT cr.id, cr.garden_plant_id, cr.type, cr.title, cr.remaining_days,
+        `SELECT cr.id, cr.garden_plant_id, cr.type, cr.title,
+                cr.interval_days AS remaining_days,
                 cr.next_due_at, cr.is_active, cr.last_completed_at, gp.nickname
          FROM care_reminders cr
          INNER JOIN garden_plants gp ON gp.id = cr.garden_plant_id
@@ -144,7 +156,7 @@ export function createGardenRepository(database) {
       if (!gardenRows[0]) return null;
       const [result] = await database.execute(
         `INSERT INTO care_reminders
-           (garden_plant_id, type, title, remaining_days, next_due_at)
+           (garden_plant_id, type, title, interval_days, next_due_at)
          VALUES (?, ?, ?, ?, ?)`,
         [input.gardenPlantId, input.type, input.title, input.durationDays, input.nextDueAt],
       );
@@ -155,7 +167,7 @@ export function createGardenRepository(database) {
       const columns = {
         type: 'type',
         title: 'title',
-        durationDays: 'remaining_days',
+        durationDays: 'interval_days',
         nextDueAt: 'next_due_at',
         isActive: 'is_active',
       };
@@ -186,7 +198,7 @@ export function createGardenRepository(database) {
         await connection.beginTransaction();
         const [rows] = await connection.execute(
           `SELECT cr.id, cr.next_due_at, cr.is_active,
-                  cr.remaining_days
+                  cr.interval_days AS remaining_days
            FROM care_reminders cr
            INNER JOIN garden_plants gp ON gp.id = cr.garden_plant_id
            WHERE cr.id = ? AND gp.user_id = ?
@@ -228,7 +240,7 @@ export function createGardenRepository(database) {
         const nextDueAt = nextReminderDate(reminder.next_due_at, 1, completedAt);
         await connection.execute(
           `UPDATE care_reminders
-           SET last_completed_at = ?, next_due_at = ?, remaining_days = remaining_days - 1
+           SET last_completed_at = ?, next_due_at = ?, interval_days = interval_days - 1
            WHERE id = ?`,
           [completedAt, nextDueAt, reminderId],
         );
