@@ -373,6 +373,19 @@ describe('frontend output encoding', () => {
     expect(app).toContain("event.target.matches('[data-garden-purchase]')");
   });
 
+  it('reveals a writable reminder name when Custom is selected', async () => {
+    const [pages, app] = await Promise.all([
+      fs.readFile(new URL('../../public/js/pages/customer.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
+    ]);
+
+    expect(pages).toContain('select name="type" data-reminder-type');
+    expect(pages).toContain('Custom reminder name<input name="customTitle"');
+    expect(app).toContain("event.target.matches('[data-reminder-type]')");
+    expect(app).toContain("title: values.type === 'custom' ? values.customTitle : values.title");
+    expect(app).toContain('customInput.required = isCustom');
+  });
+
   it('stores image URLs and metadata without binary image columns', async () => {
     const migration = await fs.readFile(
       new URL('../../database/migrations/003_plant_image_uploads.sql', import.meta.url),

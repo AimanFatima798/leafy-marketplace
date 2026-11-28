@@ -129,6 +129,24 @@ function setShopFilters(open, { restoreFocus = false } = {}) {
   else if (restoreFocus) toggle.focus();
 }
 
+function setReminderTitleMode(select, { focus = false } = {}) {
+  const form = select.form;
+  const standardLabel = form?.querySelector('[data-standard-reminder-title]');
+  const customLabel = form?.querySelector('[data-custom-reminder-title]');
+  const standardInput = form?.elements.title;
+  const customInput = form?.elements.customTitle;
+  if (!standardLabel || !customLabel || !standardInput || !customInput) return;
+
+  const isCustom = select.value === 'custom';
+  standardLabel.hidden = isCustom;
+  customLabel.hidden = !isCustom;
+  standardInput.disabled = isCustom;
+  standardInput.required = !isCustom;
+  customInput.disabled = !isCustom;
+  customInput.required = isCustom;
+  if (isCustom && focus) customInput.focus();
+}
+
 const routes = [
   [/^\/$/, () => homePage()],
   [/^\/shop$/, (url) => shopPage(url)],
@@ -561,7 +579,7 @@ async function handleForm(event) {
           body: {
             gardenPlantId: values.gardenPlantId,
             type: values.type,
-            title: values.title,
+            title: values.type === 'custom' ? values.customTitle : values.title,
             intervalDays: Number(values.intervalDays),
             nextDueAt: new Date(values.nextDueAt).toISOString(),
           },
@@ -891,6 +909,10 @@ document.addEventListener('submit', (event) => {
 
 document.addEventListener('change', (event) => {
   if (handlePlantImageChange(event)) return;
+  if (event.target.matches('[data-reminder-type]')) {
+    setReminderTitleMode(event.target, { focus: true });
+    return;
+  }
   if (event.target.matches('[data-garden-purchase]')) {
     const select = event.target;
     const option = select.selectedOptions[0];
