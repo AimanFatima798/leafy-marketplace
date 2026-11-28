@@ -2195,6 +2195,41 @@ body.cart-drawer-open .cart-drawer-backdrop {
   gap: 0.5rem;
 }
 
+.push-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+  background: color-mix(in srgb, var(--leafy-sage) 16%, white);
+}
+
+.push-settings h2,
+.push-settings p {
+  margin-bottom: 0.45rem;
+}
+
+.push-settings .button-row {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.reminder-schedule-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 767.98px) {
+  .push-settings,
+  .reminder-schedule-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .push-settings .button-row,
+  .push-settings .button-row .btn {
+    width: 100%;
+  }
+}
+
 .profile-summary {
   display: grid;
   grid-template-columns: 1.5fr 1fr;

@@ -24,7 +24,7 @@ import {
   orderDetailPage,
   ordersPage,
   profilePage,
-  remindersPage,
+  remindersV2Page as remindersPage,
 } from './pages/customer.pages.js';
 import {
   addGuestCartItem,
@@ -150,17 +150,61 @@ function setReminderTitleMode(select, { focus = false } = {}) {
 function updateReminderScheduleSummary(form) {
   const summary = form?.querySelector('[data-reminder-schedule-summary]');
   const durationDays = Number(form?.elements.durationDays?.value);
-  const dueAt = new Date(form?.elements.nextDueAt?.value ?? '');
+  const startDate = form?.elements.startDate?.value;
+  const reminderTime = form?.elements.reminderTime?.value;
   if (!summary) return;
-  if (!Number.isInteger(durationDays) || durationDays < 1 || Number.isNaN(dueAt.getTime())) {
-    summary.textContent = 'Choose how many days you need the reminder and the first reminder time.';
+  if (!Number.isInteger(durationDays) || durationDays < 1 || !startDate || !reminderTime) {
+    summary.textContent = 'Choose a start date, time and duration.';
     return;
   }
-  const time = new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(dueAt);
-  summary.textContent = `Reminds you daily at ${time} for ${durationDays} day${durationDays === 1 ? '' : 's'}.`;
+  summary.textContent = `Daily from ${startDate} at ${reminderTime} PKT for ${durationDays} day${durationDays === 1 ? '' : 's'}.`;
+}
+
+function urlBase64ToBytes(value) {
+  const padded = `${value}${'='.repeat((4 - (value.length % 4)) % 4)}`;
+  const binary = window.atob(padded.replaceAll('-', '+').replaceAll('_', '/'));
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+async function currentPushSubscription() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
+  const registration = await navigator.serviceWorker.register('/service-worker.js');
+  return registration.pushManager.getSubscription();
+}
+
+async function syncPushSettings() {
+  const settings = document.querySelector('[data-push-settings]');
+  if (!settings) return;
+  const enable = settings.querySelector('[data-action="enable-push"]');
+  const disable = settings.querySelector('[data-action="disable-push"]');
+  let test = settings.querySelector('[data-action="test-push"]');
+  if (!test) {
+    test = document.createElement('button');
+    test.type = 'button';
+    test.className = 'btn btn-outline-dark';
+    test.dataset.action = 'test-push';
+    test.textContent = 'Send test notification';
+    disable.before(test);
+  }
+  const feedbackElement = settings.querySelector('[data-push-feedback]');
+  if (
+    !('Notification' in window) ||
+    !('serviceWorker' in navigator) ||
+    !('PushManager' in window)
+  ) {
+    enable.disabled = true;
+    feedbackElement.textContent = 'Push notifications are not supported by this browser.';
+    return;
+  }
+  const subscription = await currentPushSubscription();
+  enable.hidden = Boolean(subscription);
+  disable.hidden = !subscription;
+  test.hidden = !subscription;
+  feedbackElement.textContent = subscription
+    ? 'Notifications are enabled on this device.'
+    : window.Notification.permission === 'denied'
+      ? 'Notifications are blocked in your browser settings.'
+      : 'Notifications are not enabled on this device.';
 }
 
 const routes = [
@@ -590,17 +634,18 @@ async function handleForm(event) {
         toast('Plant added to your garden.');
         return render();
       case 'reminder':
-        await api('/reminders', {
-          method: 'POST',
+        await api(values.reminderId ? `/reminders/${values.reminderId}` : '/reminders', {
+          method: values.reminderId ? 'PATCH' : 'POST',
           body: {
-            gardenPlantId: values.gardenPlantId,
+            ...(values.reminderId ? {} : { gardenPlantId: values.gardenPlantId }),
             type: values.type,
             title: values.type === 'custom' ? values.customTitle : values.title,
             durationDays: Number(values.durationDays),
-            nextDueAt: new Date(values.nextDueAt).toISOString(),
+            startDate: values.startDate,
+            reminderTime: values.reminderTime,
           },
         });
-        toast('Reminder created.');
+        toast(values.reminderId ? 'Reminder updated.' : 'Reminder created.');
         return render();
       case 'profile': {
         const hasAddress = values.line1 || values.city || values.region || values.postalCode;
@@ -747,6 +792,19 @@ async function handleAction(event) {
       document.querySelector(`#${CSS.escape(button.dataset.target)}`)?.classList.toggle('open');
       return;
     }
+    if (action === 'new-reminder') {
+      const form = document.querySelector('#reminder-form');
+      form?.reset();
+      if (form) {
+        form.elements.reminderId.value = '';
+        form.classList.add('open');
+        form.querySelector('[data-action="cancel-reminder-edit"]')?.setAttribute('hidden', '');
+        setReminderTitleMode(form.elements.type);
+        updateReminderScheduleSummary(form);
+        form.elements.gardenPlantId.focus();
+      }
+      return;
+    }
     if (action === 'open-cart-drawer') {
       setCartDrawer(true);
       return;
@@ -851,12 +909,92 @@ async function handleAction(event) {
       toast('Reminder completed and moved forward.');
       return render();
     }
+    if (action === 'edit-reminder') {
+      const form = document.querySelector('#reminder-form');
+      if (!form) return;
+      form.elements.reminderId.value = button.dataset.reminderId;
+      form.elements.gardenPlantId.value = button.dataset.gardenPlantId;
+      form.elements.type.value = button.dataset.reminderType;
+      form.elements.startDate.value = button.dataset.startDate;
+      form.elements.reminderTime.value = button.dataset.reminderTime;
+      form.elements.durationDays.value = button.dataset.durationDays;
+      setReminderTitleMode(form.elements.type);
+      const titleInput =
+        button.dataset.reminderType === 'custom' ? form.elements.customTitle : form.elements.title;
+      titleInput.value = button.dataset.reminderTitle;
+      form.classList.add('open');
+      form.querySelector('[data-action="cancel-reminder-edit"]')?.removeAttribute('hidden');
+      updateReminderScheduleSummary(form);
+      form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (action === 'cancel-reminder-edit') {
+      const form = button.form;
+      form.reset();
+      form.elements.reminderId.value = '';
+      form.classList.remove('open');
+      button.setAttribute('hidden', '');
+      return;
+    }
+    if (action === 'cancel-reminder') {
+      if (!window.confirm('Cancel this reminder? Its history will be preserved.')) return;
+      await api(`/reminders/${button.dataset.reminderId}`, { method: 'DELETE' });
+      toast('Reminder cancelled.');
+      return render();
+    }
     if (action === 'toggle-reminder') {
       await api(`/reminders/${button.dataset.reminderId}`, {
         method: 'PATCH',
         body: { isActive: button.dataset.active !== 'true' },
       });
       return render();
+    }
+    if (action === 'enable-push') {
+      const { data: configuration } = await api('/push/config');
+      if (!configuration.configured) throw new Error('Web Push is not configured on the server.');
+      const permission = await window.Notification.requestPermission();
+      if (permission !== 'granted') throw new Error('Notification permission was not granted.');
+      const registration = await navigator.serviceWorker.register('/service-worker.js');
+      let subscription = await registration.pushManager.getSubscription();
+      subscription ??= await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToBytes(configuration.publicKey),
+      });
+      await api('/push/subscriptions', { method: 'POST', body: subscription.toJSON() });
+      await syncPushSettings();
+      toast('Background reminders enabled on this device.');
+      return;
+    }
+    if (action === 'disable-push') {
+      const subscription = await currentPushSubscription();
+      if (subscription) {
+        await api('/push/subscriptions', {
+          method: 'DELETE',
+          body: { endpoint: subscription.endpoint },
+        });
+        await subscription.unsubscribe();
+      }
+      await syncPushSettings();
+      toast('Background reminders disabled on this device.');
+      return;
+    }
+    if (action === 'test-push') {
+      button.disabled = true;
+      try {
+        const subscription = await currentPushSubscription();
+        if (!subscription) throw new Error('Enable notifications on this device first.');
+        const { data } = await api('/push/test', {
+          method: 'POST',
+          body: { endpoint: subscription.endpoint },
+        });
+        if (!data.sent) {
+          throw new Error('No active notification subscription was available for this device.');
+        }
+        toast('Test notification sent. Check this device.');
+      } finally {
+        button.disabled = false;
+      }
+      return;
     }
     if (action === 'category-status') {
       await api(`/admin/categories/${button.dataset.categoryId}`, {
@@ -966,7 +1104,9 @@ document.addEventListener('change', (event) => {
 });
 
 document.addEventListener('input', (event) => {
-  if (event.target.matches('[data-reminder-duration], [data-reminder-due]')) {
+  if (
+    event.target.matches('[data-reminder-duration], [data-reminder-start], [data-reminder-time]')
+  ) {
     updateReminderScheduleSummary(event.target.form);
   }
 });
@@ -975,7 +1115,10 @@ document.addEventListener('leafy:shopping-change', () => {
   void updateShoppingBadges();
   if (cartDrawer?.classList.contains('open')) void refreshCartDrawer();
 });
-document.addEventListener('leafy:content-updated', () => syncWishlistButtons());
+document.addEventListener('leafy:content-updated', () => {
+  syncWishlistButtons();
+  void syncPushSettings();
+});
 
 window.addEventListener('popstate', render);
 window.addEventListener('resize', () => setDashboardMenu(false));
@@ -990,6 +1133,14 @@ document.addEventListener('keydown', (event) => {
 const identityPromise = loadIdentity().catch((error) => {
   main.innerHTML = `<section class="container section">${errorView(error)}</section>`;
 });
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/service-worker.js').catch(() => {
+      // PWA installation is optional; application navigation remains available.
+    });
+  });
+}
 
 render();
 

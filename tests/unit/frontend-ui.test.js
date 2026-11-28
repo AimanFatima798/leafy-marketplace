@@ -384,11 +384,13 @@ describe('frontend output encoding', () => {
     expect(app).toContain("event.target.matches('[data-reminder-type]')");
     expect(app).toContain("title: values.type === 'custom' ? values.customTitle : values.title");
     expect(app).toContain('customInput.required = isCustom');
-    expect(pages).toContain('First reminder date and time');
-    expect(pages).toContain('Remind me daily for how many days?');
+    expect(pages).toContain('Start date<input name="startDate"');
+    expect(pages).toContain('Reminder time <small>Pakistan time</small>');
+    expect(pages).toContain('Duration in days<input name="durationDays"');
     expect(pages).toContain('remaining_days');
     expect(app).toContain('updateReminderScheduleSummary');
-    expect(app).toContain('Reminds you daily at ${time} for ${durationDays} day');
+    expect(app).toContain('Daily from ${startDate} at ${reminderTime} PKT for ${durationDays} day');
+    expect(app).toContain("test.dataset.action = 'test-push'");
   });
 
   it('stores image URLs and metadata without binary image columns', async () => {

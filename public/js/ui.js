@@ -24,6 +24,7 @@ export function formatDate(value, options = {}) {
   return new Intl.DateTimeFormat('en-PK', {
     dateStyle: options.dateStyle ?? 'medium',
     ...(options.time ? { timeStyle: 'short' } : {}),
+    timeZone: options.timeZone ?? 'Asia/Karachi',
   }).format(new Date(value));
 }
 

@@ -149,6 +149,31 @@ export async function remindersPage() {
   };
 }
 
+export async function remindersV2Page() {
+  const [{ data: reminders }, { data: garden }, { data: pushConfiguration }] = await Promise.all([
+    api('/reminders?includeInactive=true'),
+    api('/garden'),
+    api('/push/config'),
+  ]);
+  const gardenOptions = garden
+    .map((plant) => `<option value="${plant.id}">${escapeHtml(plant.nickname)}</option>`)
+    .join('');
+  const reminderCards = reminders
+    .map((reminder) => {
+      const active = reminder.status === 'active';
+      const editable = ['active', 'paused'].includes(reminder.status);
+      const startDate = String(reminder.start_date).slice(0, 10);
+      const reminderTime = String(reminder.reminder_time).slice(0, 5);
+      return `<article class="reminder-manage"><div><span class="reminder-type">${escapeHtml(reminder.type)}</span><h2>${escapeHtml(reminder.title)}</h2><p>${escapeHtml(reminder.nickname)} · daily at ${escapeHtml(reminderTime)} PKT · ${reminder.remaining_days} day${reminder.remaining_days === 1 ? '' : 's'} remaining</p><small>${active ? `Next reminder ${formatDate(reminder.next_due_at, { time: true })}` : `Started ${escapeHtml(startDate)}`}</small></div><div>${statusChip(reminder.status)}${editable ? `<button class="btn btn-sm btn-outline-dark" data-action="edit-reminder" data-reminder-id="${reminder.id}" data-garden-plant-id="${reminder.garden_plant_id}" data-reminder-type="${escapeHtml(reminder.type)}" data-reminder-title="${escapeHtml(reminder.title)}" data-start-date="${escapeHtml(startDate)}" data-reminder-time="${escapeHtml(reminderTime)}" data-duration-days="${reminder.duration_days}">Edit</button><button class="btn btn-sm btn-outline-dark" data-action="toggle-reminder" data-reminder-id="${reminder.id}" data-active="${active}">${active ? 'Pause' : 'Resume'}</button><button class="btn btn-sm btn-outline-danger" data-action="cancel-reminder" data-reminder-id="${reminder.id}">Cancel</button>` : ''}</div></article>`;
+    })
+    .join('');
+  const content = `<section class="dashboard-card push-settings" data-push-settings data-configured="${pushConfiguration.configured}"><div><p class="eyebrow">Background notifications</p><h2>Watering alerts when Leafy is closed</h2><p class="text-secondary">Allow notifications on this device to receive scheduled reminders.</p><p class="form-feedback" data-push-feedback aria-live="polite"></p></div><div class="button-row"><button class="btn btn-primary" type="button" data-action="enable-push" ${pushConfiguration.configured ? '' : 'disabled'}>Enable notifications</button><button class="btn btn-outline-dark" type="button" data-action="disable-push" hidden>Disable</button></div>${pushConfiguration.configured ? '' : '<small>Web Push credentials are not configured on the server yet.</small>'}</section><div class="card-heading"><p>Reminders run daily in Pakistan Standard Time for the duration you choose.</p><button class="btn btn-primary" data-action="new-reminder">New reminder</button></div><form id="reminder-form" class="dashboard-card surface-form collapsible" data-form="reminder"><input name="reminderId" type="hidden"><div class="form-grid"><label>Garden plant<select name="gardenPlantId" required><option value="">Choose a plant</option>${gardenOptions}</select></label><label>Type<select name="type" data-reminder-type><option value="watering">Watering</option><option value="fertilizing">Fertilizing</option><option value="inspection">Inspection</option><option value="custom">Custom</option></select></label></div><label data-standard-reminder-title>Reminder title<input name="title" required maxlength="120" placeholder="Water the plant"></label><label data-custom-reminder-title hidden>Custom reminder name<input name="customTitle" disabled maxlength="120" placeholder="e.g. Rotate the pot"></label><div class="form-grid reminder-schedule-grid"><label>Start date<input name="startDate" type="date" required data-reminder-start></label><label>Reminder time <small>Pakistan time</small><input name="reminderTime" type="time" required data-reminder-time></label><label>Duration in days<input name="durationDays" type="number" min="1" max="3650" required data-reminder-duration></label></div><p class="text-secondary" data-reminder-schedule-summary>Choose a start date, time and duration.</p><div class="form-feedback" aria-live="polite"></div><div class="button-row"><button class="btn btn-primary" type="submit">Save reminder</button><button class="btn btn-outline-dark" type="button" data-action="cancel-reminder-edit" hidden>Cancel edit</button></div></form>${reminders.length ? `<div class="dashboard-card">${reminderCards}</div>` : emptyView('No reminders yet', 'Create a daily watering reminder for a plant in your garden.')}`;
+  return {
+    title: 'Care reminders',
+    html: layout('Care reminders', '/customer/reminders', content),
+  };
+}
+
 export async function profilePage() {
   const { data: profile } = await api('/profile');
   const address = profile.address ?? {};

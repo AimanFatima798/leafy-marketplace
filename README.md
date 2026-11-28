@@ -94,6 +94,9 @@ Nursery images upload directly from the browser to Vercel Blob with a short-live
 | `npm.cmd run db:seed`               | Seed repeatable demo data using local passwords |
 | `npm.cmd run db:seed-sample-plants` | Add the idempotent 12-plant demo catalogue      |
 | `npm.cmd run db:verify-images`      | Verify image persistence in the test database   |
+| `npm.cmd run push:generate-keys`    | Generate VAPID and subscription-encryption keys |
+| `npm.cmd run reminders:dispatch`    | Dispatch one batch of due Web Push reminders    |
+| `npm.cmd run reminders:worker`      | Run the persistent reminder delivery worker     |
 | `npm.cmd run audit:responsive`      | Run the real-browser responsive layout audit    |
 | `npm.cmd test`                      | Run all tests                                   |
 | `npm.cmd run test:coverage`         | Run tests with coverage                         |
@@ -144,6 +147,31 @@ Guest checkout stores contact details separately from account records, creates i
 
 Cash on Delivery is the only payment method for new orders and always starts with a `pending` payment status. The server assigns `payment_method = 'cod'`; clients cannot select or override it. Historical gateway and simulated-payment records remain untouched for audit and order-history purposes, but no card flow is exposed or processed for new checkout.
 
+## Watering reminders and Web Push
+
+Care reminders use a start date, Pakistan-time delivery time and duration. A six-day reminder schedules one occurrence per day for six days, advances across month/year boundaries and completes automatically after its final occurrence. Pausing preserves the remaining count; resuming schedules the next future occurrence at the selected Pakistan time. Cancelling is a soft state change so reminder history is retained.
+
+Web Push subscriptions are created only after the customer clicks **Enable notifications**. MySQL stores the push endpoint and keys as AES-256-GCM ciphertext plus a one-way endpoint hash; raw subscriptions are never returned to another user or written to logs. A unique `(reminder, subscription, scheduled time)` database key prevents the same occurrence from being queued twice. Expired HTTP 404/410 subscriptions are deactivated automatically, while temporary failures use bounded retries. The service worker displays the plant, reminder, day number and a link back to My Garden. The test button targets only the current device's registered endpoint.
+
+Generate credentials once per environment and copy the output into secret environment-variable stores, never source control:
+
+```powershell
+npm.cmd run push:generate-keys
+```
+
+Set all four variables together on Vercel and on the Railway reminder worker:
+
+- `VAPID_PUBLIC_KEY`
+- `VAPID_PRIVATE_KEY`
+- `VAPID_SUBJECT` (for example `mailto:admin@example.com`)
+- `PUSH_SUBSCRIPTION_ENCRYPTION_KEY` (32 random bytes, base64 encoded)
+
+The same VAPID and encryption values must be used by both services. Railway also needs the restricted `DATABASE_URL`, verified TLS settings, and `REMINDER_WORKER_INTERVAL_SECONDS` (default 30). Create a separate Railway service from this repository with start command `npm run reminders:worker`, no public domain, and an always-restart policy. This persistent worker is used because Vercel functions cannot remain alive between requests, and daily cron timing is not precise enough for user-selected reminder times.
+
+Apply migration `007_push_care_reminders.sql` with an administrative database credential before deploying the new application code. `npm run db:migrate` uses `DATABASE_ADMIN_URL` when supplied, while the running app and worker continue using the least-privilege `DATABASE_URL`.
+
+Leafy includes a web app manifest and service worker, so supported browsers can install it. On iPhone/iPad, Web Push requires iOS/iPadOS 16.4 or newer and the site must be added to the Home Screen before notification permission is requested. Browsers and operating systems may suppress notifications through Focus, battery-saving or notification settings. Web Push can request vibration and normal notification behavior, but a website cannot force audible sound or bypass device settings. Delivery must therefore be confirmed with **Send test notification** on each real target device; automated tests cannot prove carrier/device delivery.
+
 Nursery owners configure a minimum and maximum working-day delivery duration per plant; existing and new listings default to 3–5 days. Product Details and Checkout receive date-only estimates calculated on the server using the Pakistan calendar date. Sundays and active public holidays are skipped, and mixed carts use the slowest selected product window. Checkout snapshots both the configured duration and confirmed date range onto the order, so later listing or calendar changes cannot rewrite a customer's promised estimate.
 
 The database seeds Pakistan's fixed annual national holidays, including Pakistan Day on 23 March. Admins manage the calendar under **Admin → Delivery Holidays** and add confirmed year-specific dates for Eid, Ashura, and other lunar holidays. Existing order estimates are preserved and are not recalculated retroactively.
@@ -175,7 +203,7 @@ For real-database verification, point `TEST_DATABASE_URL` at the isolated `leafy
 1. Push the repository to a private Git host.
 2. Import it into Vercel. Vercel detects the default request handler in `src/app.js`; no custom output directory is needed.
 3. Provision hosted MySQL 8-compatible storage and external object storage in the same or a nearby region.
-4. Connect a public Vercel Blob store, then configure `DATABASE_URL`, `DATABASE_TLS=true`, `DATABASE_SSL_CA_BASE64`, `DATABASE_DIAGNOSTIC_TOKEN`, `SESSION_SECRET`, `COOKIE_SECRET`, `BLOB_READ_WRITE_TOKEN`, `APP_ORIGIN`, `TRUST_PROXY=true` and any SMTP values as Vercel environment variables. Use a restricted application database user and base64-encode the provider's trusted CA PEM; production startup fails closed when verified database TLS is missing. Generate the diagnostic token with at least 32 cryptographically random bytes and keep it server-side; it authorizes only sanitized error codes, never raw errors or credentials.
+4. Connect a public Vercel Blob store, then configure `DATABASE_URL`, `DATABASE_TLS=true`, `DATABASE_SSL_CA_BASE64`, `DATABASE_DIAGNOSTIC_TOKEN`, `SESSION_SECRET`, `COOKIE_SECRET`, `BLOB_READ_WRITE_TOKEN`, `APP_ORIGIN`, `TRUST_PROXY=true`, all Web Push values listed above, and any SMTP values as Vercel environment variables. Use a restricted application database user and base64-encode the provider's trusted CA PEM; production startup fails closed when verified database TLS is missing. Generate the diagnostic token with at least 32 cryptographically random bytes and keep it server-side; it authorizes only sanitized error codes, never raw errors or credentials.
 5. Apply migrations through a controlled CI/administrative job, provision the first admin, deploy, and run role/checkout smoke tests against the hosted environment.
 
 For production provisioning, run migrations with the administrative connection and then run `npm run db:provision-user` with `DATABASE_ADMIN_URL`, a generated `DATABASE_APP_PASSWORD`, and `DATABASE_SSL_CA_BASE64`. Only the resulting restricted `leafy_app` URL belongs in the Vercel `DATABASE_URL`; never store the administrative URL in Vercel.

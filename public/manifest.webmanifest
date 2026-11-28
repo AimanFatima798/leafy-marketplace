@@ -1,0 +1,18 @@
+{
+  "name": "Leafy Plant Marketplace",
+  "short_name": "Leafy",
+  "description": "Shop plants and manage your garden care reminders.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f2e8",
+  "theme_color": "#2f5b43",
+  "icons": [
+    {
+      "src": "/images/leafy-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
