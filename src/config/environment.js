@@ -42,6 +42,11 @@ const environmentSchema = z
     SMTP_PASSWORD: optionalText,
     SMTP_FROM: optionalText,
     BLOB_READ_WRITE_TOKEN: optionalText,
+    VAPID_PUBLIC_KEY: optionalText,
+    VAPID_PRIVATE_KEY: optionalText,
+    VAPID_SUBJECT: optionalText,
+    PUSH_SUBSCRIPTION_ENCRYPTION_KEY: optionalText,
+    REMINDER_WORKER_INTERVAL_SECONDS: z.coerce.number().int().min(10).max(300).default(30),
   })
   .superRefine((environment, context) => {
     if (environment.NODE_ENV === 'production' && !environment.DATABASE_TLS) {
@@ -72,6 +77,42 @@ const environmentSchema = z
         code: z.ZodIssueCode.custom,
         message: 'SMTP_HOST, SMTP_USER, SMTP_PASSWORD and SMTP_FROM must be configured together',
         path: ['SMTP_HOST'],
+      });
+    }
+
+    const pushValues = [
+      environment.VAPID_PUBLIC_KEY,
+      environment.VAPID_PRIVATE_KEY,
+      environment.VAPID_SUBJECT,
+      environment.PUSH_SUBSCRIPTION_ENCRYPTION_KEY,
+    ];
+    const configuredPushValues = pushValues.filter(Boolean).length;
+    if (configuredPushValues > 0 && configuredPushValues !== pushValues.length) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          'VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT and PUSH_SUBSCRIPTION_ENCRYPTION_KEY must be configured together',
+        path: ['VAPID_PUBLIC_KEY'],
+      });
+    }
+    if (
+      environment.PUSH_SUBSCRIPTION_ENCRYPTION_KEY &&
+      Buffer.from(environment.PUSH_SUBSCRIPTION_ENCRYPTION_KEY, 'base64').length !== 32
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'PUSH_SUBSCRIPTION_ENCRYPTION_KEY must decode to exactly 32 bytes',
+        path: ['PUSH_SUBSCRIPTION_ENCRYPTION_KEY'],
+      });
+    }
+    if (
+      environment.VAPID_SUBJECT &&
+      !/^(mailto:[^\s@]+@[^\s@]+|https:\/\/[^\s]+)$/.test(environment.VAPID_SUBJECT)
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'VAPID_SUBJECT must be a mailto address or HTTPS URL',
+        path: ['VAPID_SUBJECT'],
       });
     }
   });

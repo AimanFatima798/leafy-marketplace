@@ -30,18 +30,18 @@ describe('reminder recurrence', () => {
 });
 
 describe('garden service', () => {
-  it('converts legacy interval jumps to a daily due date for only the current customer', async () => {
-    const execute = vi.fn().mockResolvedValueOnce([{}]).mockResolvedValueOnce([[]]);
+  it('lists durable daily schedule fields for only the current customer', async () => {
+    const execute = vi.fn().mockResolvedValueOnce([[]]);
 
     await createGardenRepository({ execute }).listReminders('3', { includeInactive: false });
 
-    expect(execute.mock.calls[0][0]).toContain(
-      'DATE_SUB(cr.next_due_at, INTERVAL (cr.interval_days - 1) DAY)',
-    );
-    expect(execute.mock.calls[0][0]).toContain('cr.interval_days = cr.interval_days - 1');
+    expect(execute.mock.calls[0][0]).toContain('cr.start_date');
+    expect(execute.mock.calls[0][0]).toContain('cr.reminder_time');
+    expect(execute.mock.calls[0][0]).toContain('cr.duration_days');
+    expect(execute.mock.calls[0][0]).toContain('cr.remaining_days');
+    expect(execute.mock.calls[0][0]).toContain("cr.status = 'active'");
     expect(execute.mock.calls[0][0]).toContain('WHERE gp.user_id = ?');
     expect(execute.mock.calls[0][1]).toEqual(['3']);
-    expect(execute.mock.calls[1][0]).toContain('cr.interval_days AS remaining_days');
   });
 
   it('reschedules from the previous due time instead of the completion time', async () => {
@@ -157,5 +157,28 @@ describe('garden service', () => {
     await expect(
       service.completeReminder('3', '8', new Date('2026-12-03T00:00:00.000Z')),
     ).rejects.toMatchObject({ code: 'REMINDER_ALREADY_UPDATED', status: 409 });
+  });
+
+  it('resumes a paused reminder at the next Pakistan-time occurrence', async () => {
+    const repository = {
+      findReminder: vi.fn().mockResolvedValue({
+        status: 'paused',
+        reminder_time: '14:24:00',
+        remaining_days: 6,
+      }),
+      updateReminder: vi.fn().mockResolvedValue(true),
+    };
+    const service = createGardenService(repository, () => new Date('2026-11-28T10:00:00Z'));
+
+    await service.updateReminder('3', '8', { isActive: true });
+
+    expect(repository.updateReminder).toHaveBeenCalledWith(
+      '3',
+      '8',
+      expect.objectContaining({
+        status: 'active',
+        nextDueAt: new Date('2026-11-29T09:24:00.000Z'),
+      }),
+    );
   });
 });

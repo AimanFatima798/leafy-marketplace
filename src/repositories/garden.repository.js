@@ -124,25 +124,15 @@ export function createGardenRepository(database) {
     },
 
     async listReminders(userId, { includeInactive }) {
-      await database.execute(
-        `UPDATE care_reminders cr
-         INNER JOIN garden_plants gp ON gp.id = cr.garden_plant_id
-         SET cr.next_due_at = DATE_SUB(cr.next_due_at, INTERVAL (cr.interval_days - 1) DAY),
-             cr.interval_days = cr.interval_days - 1
-         WHERE gp.user_id = ?
-           AND cr.is_active = TRUE
-           AND cr.last_completed_at IS NOT NULL
-           AND cr.interval_days > 1
-           AND cr.next_due_at > DATE_ADD(cr.last_completed_at, INTERVAL 1 DAY)`,
-        [userId],
-      );
       const [rows] = await database.execute(
         `SELECT cr.id, cr.garden_plant_id, cr.type, cr.title,
-                cr.interval_days AS remaining_days,
-                cr.next_due_at, cr.is_active, cr.last_completed_at, gp.nickname
+                cr.start_date, cr.reminder_time, cr.timezone,
+                cr.duration_days, cr.remaining_days, cr.status,
+                cr.next_due_at, cr.is_active, cr.last_completed_at,
+                cr.last_notified_at, gp.nickname
          FROM care_reminders cr
          INNER JOIN garden_plants gp ON gp.id = cr.garden_plant_id
-         WHERE gp.user_id = ? ${includeInactive ? '' : 'AND cr.is_active = TRUE'}
+         WHERE gp.user_id = ? ${includeInactive ? '' : "AND cr.status = 'active'"}
          ORDER BY cr.next_due_at, cr.id`,
         [userId],
       );
@@ -157,36 +147,73 @@ export function createGardenRepository(database) {
       if (!gardenRows[0]) return null;
       const [result] = await database.execute(
         `INSERT INTO care_reminders
-           (garden_plant_id, type, title, interval_days, next_due_at)
-         VALUES (?, ?, ?, ?, ?)`,
-        [input.gardenPlantId, input.type, input.title, input.durationDays, input.nextDueAt],
+           (garden_plant_id, type, title, start_date, reminder_time, timezone,
+            duration_days, remaining_days, status, interval_days, next_due_at, is_active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, TRUE)`,
+        [
+          input.gardenPlantId,
+          input.type,
+          input.title,
+          input.startDate,
+          input.reminderTime,
+          input.timeZone,
+          input.durationDays,
+          input.remainingDays,
+          input.remainingDays,
+          input.nextDueAt,
+        ],
       );
       return { id: result.insertId, ...input, isActive: true };
+    },
+
+    async findReminder(userId, reminderId) {
+      const [rows] = await database.execute(
+        `SELECT cr.id, cr.reminder_time, cr.status, cr.remaining_days
+         FROM care_reminders cr
+         INNER JOIN garden_plants gp ON gp.id = cr.garden_plant_id
+         WHERE cr.id = ? AND gp.user_id = ?
+         LIMIT 1`,
+        [reminderId, userId],
+      );
+      return rows[0] ?? null;
     },
 
     async updateReminder(userId, reminderId, updates) {
       const columns = {
         type: 'type',
         title: 'title',
-        durationDays: 'interval_days',
+        startDate: 'start_date',
+        reminderTime: 'reminder_time',
+        timeZone: 'timezone',
+        durationDays: 'duration_days',
+        remainingDays: 'remaining_days',
         nextDueAt: 'next_due_at',
-        isActive: 'is_active',
+        status: 'status',
       };
       const entries = Object.entries(updates).filter(([key]) => columns[key]);
       const [result] = await database.execute(
         `UPDATE care_reminders cr
          INNER JOIN garden_plants gp ON gp.id = cr.garden_plant_id
-         SET ${entries.map(([key]) => `cr.${columns[key]} = ?`).join(', ')}
+         SET ${entries.map(([key]) => `cr.${columns[key]} = ?`).join(', ')},
+             cr.interval_days = IFNULL(?, cr.interval_days),
+             cr.is_active = IFNULL(?, cr.is_active)
          WHERE cr.id = ? AND gp.user_id = ?`,
-        [...entries.map(([, value]) => value), reminderId, userId],
+        [
+          ...entries.map(([, value]) => value),
+          updates.remainingDays ?? null,
+          updates.status === undefined ? null : updates.status === 'active',
+          reminderId,
+          userId,
+        ],
       );
       return result.affectedRows > 0;
     },
 
     async deleteReminder(userId, reminderId) {
       const [result] = await database.execute(
-        `DELETE cr FROM care_reminders cr
+        `UPDATE care_reminders cr
          INNER JOIN garden_plants gp ON gp.id = cr.garden_plant_id
+         SET cr.status = 'cancelled', cr.is_active = FALSE
          WHERE cr.id = ? AND gp.user_id = ?`,
         [reminderId, userId],
       );
@@ -199,7 +226,7 @@ export function createGardenRepository(database) {
         await connection.beginTransaction();
         const [rows] = await connection.execute(
           `SELECT cr.id, cr.next_due_at, cr.is_active,
-                  cr.interval_days AS remaining_days
+                  cr.remaining_days
            FROM care_reminders cr
            INNER JOIN garden_plants gp ON gp.id = cr.garden_plant_id
            WHERE cr.id = ? AND gp.user_id = ?
@@ -224,7 +251,7 @@ export function createGardenRepository(database) {
         if (remainingDays <= 1) {
           await connection.execute(
             `UPDATE care_reminders
-             SET last_completed_at = ?, is_active = FALSE
+             SET last_completed_at = ?, is_active = FALSE, status = 'completed', remaining_days = 0
              WHERE id = ?`,
             [completedAt, reminderId],
           );
@@ -241,7 +268,9 @@ export function createGardenRepository(database) {
         const nextDueAt = nextReminderDate(reminder.next_due_at, 1, completedAt);
         await connection.execute(
           `UPDATE care_reminders
-           SET last_completed_at = ?, next_due_at = ?, interval_days = interval_days - 1
+           SET last_completed_at = ?, next_due_at = ?,
+               remaining_days = remaining_days - 1,
+               interval_days = GREATEST(interval_days - 1, 1)
            WHERE id = ?`,
           [completedAt, nextDueAt, reminderId],
         );

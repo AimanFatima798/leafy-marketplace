@@ -15,6 +15,7 @@ import { createDeliveryCalendarRepository } from './repositories/delivery-calend
 import { createGardenRepository } from './repositories/garden.repository.js';
 import { createOperationsRepository } from './repositories/operations.repository.js';
 import { createAccountRepository } from './repositories/account.repository.js';
+import { createPushRepository } from './repositories/push.repository.js';
 import { createAuthService } from './services/auth.service.js';
 import { createCatalogueService } from './services/catalogue.service.js';
 import { createNurseryService } from './services/nursery.service.js';
@@ -25,6 +26,7 @@ import { createOperationsService } from './services/operations.service.js';
 import { createAccountService } from './services/account.service.js';
 import { createMailService } from './services/mail.service.js';
 import { createPlantImageStorage } from './services/plant-image-storage.service.js';
+import { createPushService } from './services/push.service.js';
 import { createAuthenticationMiddleware } from './middleware/authentication.js';
 import { createSignedCookieParser } from './middleware/signed-cookies.js';
 import { csrfProtection } from './middleware/csrf.js';
@@ -37,6 +39,7 @@ import { createGardenRouter } from './routes/garden.routes.js';
 import { createOperationsRouter } from './routes/operations.routes.js';
 import { createAccountRouter } from './routes/account.routes.js';
 import { createHealthRouter } from './routes/health.routes.js';
+import { createPushRouter } from './routes/push.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -81,6 +84,13 @@ export function createApp({ environment, database, logger, overrides = {} }) {
     overrides.operationsService ?? createOperationsService(createOperationsRepository(database));
   const accountService =
     overrides.accountService ?? createAccountService(createAccountRepository(database));
+  const pushService =
+    overrides.pushService ??
+    createPushService({
+      repository: createPushRepository(database),
+      environment,
+      logger,
+    });
 
   if (environment.TRUST_PROXY) {
     app.set('trust proxy', 1);
@@ -177,6 +187,7 @@ export function createApp({ environment, database, logger, overrides = {} }) {
   app.use('/api/v1/admin', createAdminRouter({ service: adminService }));
   app.use('/api/v1', createCommerceRouter({ service: commerceService }));
   app.use('/api/v1', createGardenRouter({ service: gardenService }));
+  app.use('/api/v1', createPushRouter({ service: pushService }));
   app.use('/api/v1', createOperationsRouter({ service: operationsService }));
   app.use('/api/v1', createAccountRouter({ service: accountService }));
 

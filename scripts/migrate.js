@@ -13,7 +13,7 @@ const migrationsDirectory = path.resolve(scriptDirectory, '../database/migration
 async function migrate() {
   const environment = getEnvironment();
   const database = await mysql.createConnection({
-    uri: environment.DATABASE_URL,
+    uri: process.env.DATABASE_ADMIN_URL || environment.DATABASE_URL,
     multipleStatements: true,
     timezone: 'Z',
     charset: 'utf8mb4',

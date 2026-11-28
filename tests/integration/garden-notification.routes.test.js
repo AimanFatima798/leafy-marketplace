@@ -41,13 +41,19 @@ function context(identity) {
     markAllNotificationsRead: vi.fn(),
     nurseryReport: vi.fn(),
   };
+  const pushService = {
+    configuration: vi.fn().mockReturnValue({ configured: true, publicKey: 'public-key' }),
+    subscribe: vi.fn().mockResolvedValue({ configured: true, subscribed: true }),
+    unsubscribe: vi.fn().mockResolvedValue({ subscribed: false }),
+    sendTest: vi.fn().mockResolvedValue({ configured: true, sent: 1, subscribed: 1 }),
+  };
   const app = createApp({
     environment,
     database: { query: vi.fn() },
     logger: pino({ level: 'silent' }),
-    overrides: { authRepository, authService, gardenService, operationsService },
+    overrides: { authRepository, authService, gardenService, operationsService, pushService },
   });
-  return { app, gardenService, operationsService };
+  return { app, gardenService, operationsService, pushService };
 }
 
 async function signIn(agent) {
@@ -62,6 +68,64 @@ async function signIn(agent) {
 }
 
 describe('garden and notification routes', () => {
+  it('saves and tests only the signed-in customer push endpoint', async () => {
+    const { app, pushService } = context({
+      id: 3,
+      name: 'Customer',
+      email: 'customer@example.com',
+      role: 'customer',
+      status: 'active',
+    });
+    const agent = request.agent(app);
+    const csrfToken = await signIn(agent);
+    const subscription = {
+      endpoint: 'https://push.example.test/device/123',
+      keys: {
+        p256dh: 'A'.repeat(65),
+        auth: 'B'.repeat(24),
+      },
+    };
+
+    const subscribeResponse = await agent
+      .post('/api/v1/push/subscriptions')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', csrfToken)
+      .send(subscription);
+    const testResponse = await agent
+      .post('/api/v1/push/test')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ endpoint: subscription.endpoint });
+
+    expect(subscribeResponse.status).toBe(201);
+    expect(testResponse.status).toBe(200);
+    expect(pushService.subscribe).toHaveBeenCalledWith('3', subscription, undefined);
+    expect(pushService.sendTest).toHaveBeenCalledWith('3', subscription.endpoint);
+  });
+
+  it('rejects insecure push subscription endpoints', async () => {
+    const { app, pushService } = context({
+      id: 3,
+      name: 'Customer',
+      email: 'customer@example.com',
+      role: 'customer',
+      status: 'active',
+    });
+    const agent = request.agent(app);
+    const csrfToken = await signIn(agent);
+    const response = await agent
+      .post('/api/v1/push/subscriptions')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', csrfToken)
+      .send({
+        endpoint: 'http://push.example.test/device/123',
+        keys: { p256dh: 'A'.repeat(65), auth: 'B'.repeat(24) },
+      });
+
+    expect(response.status).toBe(422);
+    expect(pushService.subscribe).not.toHaveBeenCalled();
+  });
+
   it('lists delivered garden purchases for the signed-in customer', async () => {
     const { app, gardenService } = context({
       id: 3,

@@ -97,7 +97,8 @@ export function createGardenRouter({ service }) {
           type: z.enum(['watering', 'fertilizing', 'inspection', 'custom']),
           title: z.string().trim().min(2).max(120),
           durationDays: z.coerce.number().int().min(1).max(3650),
-          nextDueAt: z.coerce.date(),
+          startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          reminderTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
         })
         .parse(request.body);
       sendSuccess(response, await service.createReminder(request.identity.id, input), 201);
@@ -112,10 +113,26 @@ export function createGardenRouter({ service }) {
           type: z.enum(['watering', 'fertilizing', 'inspection', 'custom']).optional(),
           title: z.string().trim().min(2).max(120).optional(),
           durationDays: z.coerce.number().int().min(1).max(3650).optional(),
-          nextDueAt: z.coerce.date().optional(),
+          startDate: z
+            .string()
+            .regex(/^\d{4}-\d{2}-\d{2}$/)
+            .optional(),
+          reminderTime: z
+            .string()
+            .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+            .optional(),
           isActive: z.boolean().optional(),
         })
         .refine((value) => Object.keys(value).length > 0)
+        .refine(
+          (value) => {
+            const scheduleFields = [value.startDate, value.reminderTime, value.durationDays];
+            return (
+              scheduleFields.every((field) => field === undefined) || scheduleFields.every(Boolean)
+            );
+          },
+          { message: 'Start date, reminder time and duration are required together' },
+        )
         .parse(request.body);
       sendSuccess(response, await service.updateReminder(request.identity.id, id, updates));
     }),

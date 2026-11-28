@@ -1,4 +1,5 @@
 import { ApplicationError } from '../lib/application-error.js';
+import { nextLocalReminderOccurrence, reminderScheduleInput } from '../lib/reminder-schedule.js';
 
 function serialize(value) {
   const result = { ...value };
@@ -7,6 +8,7 @@ function serialize(value) {
   }
   if (result.reminder_count !== undefined) result.reminder_count = Number(result.reminder_count);
   if (result.remaining_days !== undefined) result.remaining_days = Number(result.remaining_days);
+  if (result.duration_days !== undefined) result.duration_days = Number(result.duration_days);
   if (result.is_active !== undefined) result.is_active = Boolean(result.is_active);
   return result;
 }
@@ -59,13 +61,50 @@ export function createGardenService(repository, clock = () => new Date()) {
       return (await repository.listReminders(userId, options)).map(serialize);
     },
     async createReminder(userId, input) {
-      const result = await repository.createReminder(userId, input);
+      let schedule;
+      try {
+        schedule = reminderScheduleInput(input, clock);
+      } catch (error) {
+        throw new ApplicationError({
+          code: 'INVALID_REMINDER_SCHEDULE',
+          message: error.message,
+          status: 400,
+        });
+      }
+      const result = await repository.createReminder(userId, { ...input, ...schedule });
       if (!result) throw notFound('garden_plant');
       return serialize(result);
     },
     async updateReminder(userId, id, updates) {
-      if (!(await repository.updateReminder(userId, id, updates))) throw notFound('reminder');
-      return { id: String(id), ...updates };
+      let normalized = { ...updates };
+      if (updates.startDate) {
+        try {
+          normalized = { ...updates, ...reminderScheduleInput(updates, clock), status: 'active' };
+        } catch (error) {
+          throw new ApplicationError({
+            code: 'INVALID_REMINDER_SCHEDULE',
+            message: error.message,
+            status: 400,
+          });
+        }
+      } else if (updates.isActive !== undefined) {
+        const reminder = await repository.findReminder(userId, id);
+        if (!reminder) throw notFound('reminder');
+        if (['completed', 'cancelled'].includes(reminder.status)) {
+          throw new ApplicationError({
+            code: 'REMINDER_FINISHED',
+            message: 'Completed or cancelled reminders cannot be resumed.',
+            status: 409,
+          });
+        }
+        normalized.status = updates.isActive ? 'active' : 'paused';
+        if (updates.isActive) {
+          normalized.nextDueAt = nextLocalReminderOccurrence(reminder.reminder_time, clock());
+        }
+      }
+      delete normalized.isActive;
+      if (!(await repository.updateReminder(userId, id, normalized))) throw notFound('reminder');
+      return { id: String(id), ...normalized };
     },
     async deleteReminder(userId, id) {
       if (!(await repository.deleteReminder(userId, id))) throw notFound('reminder');
