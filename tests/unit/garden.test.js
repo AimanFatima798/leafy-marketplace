@@ -38,6 +38,7 @@ describe('garden service', () => {
     expect(execute.mock.calls[0][0]).toContain(
       'DATE_SUB(cr.next_due_at, INTERVAL (cr.interval_days - 1) DAY)',
     );
+    expect(execute.mock.calls[0][0]).toContain('cr.interval_days = cr.interval_days - 1');
     expect(execute.mock.calls[0][0]).toContain('WHERE gp.user_id = ?');
     expect(execute.mock.calls[0][1]).toEqual(['3']);
     expect(execute.mock.calls[1][0]).toContain('cr.interval_days AS remaining_days');

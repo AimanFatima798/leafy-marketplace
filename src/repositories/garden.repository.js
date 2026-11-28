@@ -127,7 +127,8 @@ export function createGardenRepository(database) {
       await database.execute(
         `UPDATE care_reminders cr
          INNER JOIN garden_plants gp ON gp.id = cr.garden_plant_id
-         SET cr.next_due_at = DATE_SUB(cr.next_due_at, INTERVAL (cr.interval_days - 1) DAY)
+         SET cr.next_due_at = DATE_SUB(cr.next_due_at, INTERVAL (cr.interval_days - 1) DAY),
+             cr.interval_days = cr.interval_days - 1
          WHERE gp.user_id = ?
            AND cr.is_active = TRUE
            AND cr.last_completed_at IS NOT NULL
