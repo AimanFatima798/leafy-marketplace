@@ -393,6 +393,28 @@ describe('frontend output encoding', () => {
     expect(app).toContain("test.dataset.action = 'test-push'");
   });
 
+  it('keeps reminder notifications automatic and manages controls from Profile', async () => {
+    const [pages, app] = await Promise.all([
+      fs.readFile(new URL('../../public/js/pages/customer.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
+    ]);
+    const reminders = pages.slice(
+      pages.indexOf('export async function remindersV2Page'),
+      pages.indexOf('export async function profilePage'),
+    );
+    const profile = pages.slice(pages.indexOf('export async function profilePage'));
+
+    expect(reminders).not.toContain('data-push-settings');
+    expect(reminders).not.toContain('Watering alerts when Leafy is closed');
+    expect(reminders).toContain('data-first-reminder="${reminders.length === 0}"');
+    expect(profile).toContain('data-push-settings');
+    expect(profile).toContain('Notification settings');
+    expect(profile).toContain('Care reminder notifications');
+    expect(app).toContain("form.dataset.firstReminder === 'true'");
+    expect(app).toContain('await window.Notification.requestPermission()');
+    expect(app).toContain('await enablePushNotifications({ requestPermission: false })');
+  });
+
   it('stores image URLs and metadata without binary image columns', async () => {
     const migration = await fs.readFile(
       new URL('../../database/migrations/003_plant_image_uploads.sql', import.meta.url),

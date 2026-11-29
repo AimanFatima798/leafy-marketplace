@@ -172,6 +172,34 @@ async function currentPushSubscription() {
   return registration.pushManager.getSubscription();
 }
 
+function supportsPushNotifications() {
+  return 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+}
+
+async function enablePushNotifications({ requestPermission = true } = {}) {
+  if (!supportsPushNotifications()) {
+    throw new Error('Push notifications are not supported by this browser.');
+  }
+  let permission = window.Notification.permission;
+  if (permission === 'default' && requestPermission) {
+    permission = await window.Notification.requestPermission();
+  }
+  if (permission !== 'granted') {
+    throw new Error('Notification permission was not granted.');
+  }
+
+  const { data: configuration } = await api('/push/config');
+  if (!configuration.configured) throw new Error('Web Push is not configured on the server.');
+  const registration = await navigator.serviceWorker.register('/service-worker.js');
+  let subscription = await registration.pushManager.getSubscription();
+  subscription ??= await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToBytes(configuration.publicKey),
+  });
+  await api('/push/subscriptions', { method: 'POST', body: subscription.toJSON() });
+  return subscription;
+}
+
 async function syncPushSettings() {
   const settings = document.querySelector('[data-push-settings]');
   if (!settings) return;
@@ -187,11 +215,7 @@ async function syncPushSettings() {
     disable.before(test);
   }
   const feedbackElement = settings.querySelector('[data-push-feedback]');
-  if (
-    !('Notification' in window) ||
-    !('serviceWorker' in navigator) ||
-    !('PushManager' in window)
-  ) {
+  if (!supportsPushNotifications()) {
     enable.disabled = true;
     feedbackElement.textContent = 'Push notifications are not supported by this browser.';
     return;
@@ -634,7 +658,19 @@ async function handleForm(event) {
         });
         toast('Plant added to your garden.');
         return render();
-      case 'reminder':
+      case 'reminder': {
+        const isNewReminder = !values.reminderId;
+        const isFirstReminder = isNewReminder && form.dataset.firstReminder === 'true';
+        let permission = supportsPushNotifications()
+          ? window.Notification.permission
+          : 'unsupported';
+        if (isFirstReminder && permission === 'default') {
+          try {
+            permission = await window.Notification.requestPermission();
+          } catch {
+            permission = 'default';
+          }
+        }
         await api(values.reminderId ? `/reminders/${values.reminderId}` : '/reminders', {
           method: values.reminderId ? 'PATCH' : 'POST',
           body: {
@@ -646,8 +682,24 @@ async function handleForm(event) {
             reminderTime: values.reminderTime,
           },
         });
+        if (isFirstReminder && permission === 'granted') {
+          try {
+            await enablePushNotifications({ requestPermission: false });
+          } catch {
+            toast(
+              'Reminder created, but background notifications could not be enabled. Check Profile settings.',
+              'error',
+            );
+            return render();
+          }
+        }
+        if (isFirstReminder && permission === 'denied') {
+          toast('Reminder created. Notifications can be enabled later from Profile.', 'error');
+          return render();
+        }
         toast(values.reminderId ? 'Reminder updated.' : 'Reminder created.');
         return render();
+      }
       case 'profile': {
         const hasAddress = values.line1 || values.city || values.region || values.postalCode;
         const body = {
@@ -951,17 +1003,7 @@ async function handleAction(event) {
       return render();
     }
     if (action === 'enable-push') {
-      const { data: configuration } = await api('/push/config');
-      if (!configuration.configured) throw new Error('Web Push is not configured on the server.');
-      const permission = await window.Notification.requestPermission();
-      if (permission !== 'granted') throw new Error('Notification permission was not granted.');
-      const registration = await navigator.serviceWorker.register('/service-worker.js');
-      let subscription = await registration.pushManager.getSubscription();
-      subscription ??= await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToBytes(configuration.publicKey),
-      });
-      await api('/push/subscriptions', { method: 'POST', body: subscription.toJSON() });
+      await enablePushNotifications();
       await syncPushSettings();
       toast('Background reminders enabled on this device.');
       return;
