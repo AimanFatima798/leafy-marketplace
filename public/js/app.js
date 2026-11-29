@@ -420,6 +420,7 @@ async function render() {
     setCurrentNavigation(url.pathname);
     main.focus({ preventScroll: true });
     page.afterRender?.();
+    void syncPushSettings();
   } catch (error) {
     if (error.status === 401) {
       state.user = null;
