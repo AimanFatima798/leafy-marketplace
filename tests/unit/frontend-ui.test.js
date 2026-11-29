@@ -339,6 +339,12 @@ describe('frontend output encoding', () => {
     expect(styles).toMatch(/\.modal-content\s*{[^}]*max-height:\s*calc\(100dvh - 2rem\)/s);
     expect(app).toContain('function closeSiteNavigation()');
     expect(app).toContain('setDashboardMenu(false, { restoreFocus: true })');
+    expect(app).toMatch(
+      /function setDashboardMenu[\s\S]*?document\.body\.classList\.toggle\('dashboard-menu-visible', shouldOpen\);[\s\S]*?if \(!shell\) return;/,
+    );
+    expect(app).toMatch(
+      /export function navigate[\s\S]*?setDashboardMenu\(false\);[\s\S]*?setCartDrawer\(false\);/,
+    );
   });
 
   it('uses the reusable five-image upload UI for nursery add and edit forms', async () => {

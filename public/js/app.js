@@ -100,14 +100,14 @@ function pendingGuestCheckoutAccess(items) {
 
 function setDashboardMenu(open, { restoreFocus = false } = {}) {
   const shell = document.querySelector('.dashboard-shell');
+  const isMobile = window.matchMedia('(max-width: 767.98px)').matches;
+  const shouldOpen = Boolean(shell && open && isMobile);
+  document.body.classList.toggle('dashboard-menu-visible', shouldOpen);
   if (!shell) return;
 
-  const isMobile = window.matchMedia('(max-width: 767.98px)').matches;
-  const shouldOpen = Boolean(open && isMobile);
   const toggle = shell.querySelector('.dashboard-menu-toggle');
   const sidebar = shell.querySelector('.dashboard-sidebar');
   shell.classList.toggle('dashboard-menu-open', shouldOpen);
-  document.body.classList.toggle('dashboard-menu-visible', shouldOpen);
   toggle?.setAttribute('aria-expanded', String(shouldOpen));
 
   if (isMobile) sidebar?.setAttribute('aria-hidden', String(!shouldOpen));
@@ -483,6 +483,7 @@ function closeSiteNavigation() {
 export function navigate(href, replace = false) {
   const url = new URL(href, window.location.origin);
   if (url.origin !== window.location.origin) return;
+  setDashboardMenu(false);
   setCartDrawer(false);
   closeSiteNavigation();
   window.history[replace ? 'replaceState' : 'pushState']({}, '', `${url.pathname}${url.search}`);
