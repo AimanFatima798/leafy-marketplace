@@ -1972,8 +1972,36 @@ body.dashboard-view {
   margin: -0.5rem 0 1rem;
 }
 
-.claim-order-form {
-  margin-top: 1.5rem;
+.orders-page-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 1rem;
+}
+
+.order-card-summary,
+.order-card-meta {
+  display: flex;
+  flex-direction: column;
+}
+
+.order-card-summary {
+  min-width: 0;
+  gap: 0.2rem;
+}
+
+.order-plant-names {
+  color: var(--leafy-green-dark);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.order-card-meta {
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+
+.claim-order-fields {
+  grid-template-columns: 1fr;
 }
 
 .tracking-token-card {
@@ -2751,6 +2779,10 @@ dd,
 
   .dashboard-heading {
     margin-bottom: 1.5rem;
+  }
+
+  .orders-page-actions .btn {
+    width: 100%;
   }
 
   .metric-grid {

@@ -49,7 +49,38 @@ export async function customerOverviewPage() {
 }
 
 function orderRows(orders) {
-  return `<div class="data-list">${orders.map((order) => `<a class="data-row" href="/customer/orders/${order.id}" data-link><div><strong>${escapeHtml(order.order_number)}</strong><small>${formatDate(order.created_at)} · ${order.item_count} items</small></div><div>${statusChip(order.status)}<strong>${formatMoney(order.total_amount, order.currency)}</strong></div></a>`).join('')}</div>`;
+  return `<div class="data-list order-list">${orders
+    .map((order) => {
+      const plantNames = Array.isArray(order.product_names) ? order.product_names : [];
+      return `<a class="data-row order-card-row" href="/customer/orders/${order.id}" data-link>
+        <div class="order-card-summary">
+          <strong>${escapeHtml(order.order_number)}</strong>
+          <span class="order-plant-names">${plantNames.map((name) => escapeHtml(name)).join(' · ')}</span>
+          <small>${formatDate(order.created_at)}</small>
+        </div>
+        <div class="order-card-meta">${statusChip(order.status)}<strong>${formatMoney(order.total_amount, order.currency)}</strong></div>
+      </a>`;
+    })
+    .join('')}</div>`;
+}
+
+function claimOrderModal() {
+  return `<div class="modal fade" id="claim-order-modal" tabindex="-1" aria-labelledby="claim-order-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <form class="modal-content claim-order-form" data-form="claim-order">
+        <div class="modal-header">
+          <h2 class="modal-title" id="claim-order-title">Claim a Guest Order</h2>
+          <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-secondary">Enter the order number and private tracking token shown after guest checkout. A matching email address alone is never enough.</p>
+          <div class="form-grid claim-order-fields"><label>Order number<input name="orderNumber" required maxlength="40" autocomplete="off" placeholder="LFY-..."></label><label>Private tracking token<input name="trackingToken" required minlength="40" maxlength="120" autocomplete="off"></label></div>
+          <div class="form-feedback" aria-live="polite"></div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-outline-dark" type="button" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="submit">Add to My Orders</button></div>
+      </form>
+    </div>
+  </div>`;
 }
 
 function reminderRow(reminder) {
@@ -64,7 +95,8 @@ export async function ordersPage() {
     html: layout(
       'My orders',
       '/customer/orders',
-      `${
+      `<div class="orders-page-actions"><button class="btn btn-outline-dark" type="button" data-bs-toggle="modal" data-bs-target="#claim-order-modal">Claim a Guest Order</button></div>
+      ${
         data.length
           ? `<section class="dashboard-card"><div class="card-heading"><h2>${meta.total} order${meta.total === 1 ? '' : 's'}</h2></div>${orderRows(data)}</section>`
           : emptyView(
@@ -73,7 +105,7 @@ export async function ordersPage() {
               '<a class="btn btn-primary" href="/shop" data-link>Find a plant</a>',
             )
       }
-      <form class="dashboard-card surface-form claim-order-form" data-form="claim-order"><h2>Claim a guest order</h2><p class="text-secondary">Enter the order number and private tracking token shown after guest checkout. A matching email address alone is never enough.</p><div class="form-grid"><label>Order number<input name="orderNumber" required maxlength="40" autocomplete="off" placeholder="LFY-..."></label><label>Private tracking token<input name="trackingToken" required minlength="40" maxlength="120" autocomplete="off"></label></div><div class="form-feedback" aria-live="polite"></div><button class="btn btn-outline-dark" type="submit">Add to My Orders</button></form>`,
+      ${claimOrderModal()}`,
     ),
   };
 }

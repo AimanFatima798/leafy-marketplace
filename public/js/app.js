@@ -480,11 +480,22 @@ function closeSiteNavigation() {
   toggle?.setAttribute('aria-expanded', 'false');
 }
 
+function closeActiveModals() {
+  document.querySelectorAll('.modal.show').forEach((element) => {
+    globalThis.bootstrap?.Modal.getInstance(element)?.hide();
+  });
+  document.querySelectorAll('.modal-backdrop').forEach((backdrop) => backdrop.remove());
+  document.body.classList.remove('modal-open');
+  document.body.style.removeProperty('overflow');
+  document.body.style.removeProperty('padding-right');
+}
+
 export function navigate(href, replace = false) {
   const url = new URL(href, window.location.origin);
   if (url.origin !== window.location.origin) return;
   setDashboardMenu(false);
   setCartDrawer(false);
+  closeActiveModals();
   closeSiteNavigation();
   window.history[replace ? 'replaceState' : 'pushState']({}, '', `${url.pathname}${url.search}`);
   render();

@@ -69,6 +69,38 @@ describe('order state machine', () => {
 });
 
 describe('commerce service', () => {
+  it('serializes purchased plant names for compact customer order cards', async () => {
+    const repository = {
+      listOrders: vi.fn().mockResolvedValue({
+        items: [
+          {
+            id: 10,
+            order_number: 'LFY-TEST',
+            total_amount: '750.00',
+            item_count: '2',
+            item_statuses: 'confirmed,confirmed',
+            product_names: '["Snake Plant","Peace Lily"]',
+          },
+        ],
+        total: 1,
+      }),
+    };
+
+    const result = await createCommerceService(repository).listOrders(
+      '4',
+      { page: 1, pageSize: 20, offset: 0 },
+      {},
+    );
+
+    expect(result.items[0]).toMatchObject({
+      id: '10',
+      product_names: ['Snake Plant', 'Peace Lily'],
+      status: 'confirmed',
+      total_amount: '750.00',
+    });
+    expect(result.items[0].item_statuses).toBeUndefined();
+  });
+
   it('marks unavailable cart items and computes the server total', async () => {
     const repository = {
       getCart: vi.fn().mockResolvedValue([

@@ -347,6 +347,26 @@ describe('frontend output encoding', () => {
     );
   });
 
+  it('keeps customer order cards compact and opens guest claiming in a responsive modal', async () => {
+    const [pages, styles, app] = await Promise.all([
+      fs.readFile(new URL('../../public/js/pages/customer.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/css/styles.css', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
+    ]);
+    const orderRowsSource = pages.slice(
+      pages.indexOf('function orderRows'),
+      pages.indexOf('function claimOrderModal'),
+    );
+
+    expect(orderRowsSource).toContain('order.product_names');
+    expect(orderRowsSource).not.toMatch(/item_count|quantity|unit_price|<img/i);
+    expect(pages).toContain('data-bs-target="#claim-order-modal"');
+    expect(pages).toContain('class="modal fade" id="claim-order-modal"');
+    expect(pages).toContain('data-form="claim-order"');
+    expect(styles).toMatch(/\.claim-order-fields\s*{[^}]*grid-template-columns:\s*1fr/s);
+    expect(app).toContain('function closeActiveModals()');
+  });
+
   it('uses the reusable five-image upload UI for nursery add and edit forms', async () => {
     const [pages, imageModule, app] = await Promise.all([
       fs.readFile(new URL('../../public/js/pages/nursery.pages.js', import.meta.url), 'utf8'),

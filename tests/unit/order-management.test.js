@@ -168,3 +168,18 @@ describe('nursery fulfilment cancellation guards', () => {
     expect(connection.rollback).toHaveBeenCalledOnce();
   });
 });
+
+describe('customer order summaries', () => {
+  it('retrieves purchased plant names without exposing line pricing in the list query', async () => {
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce([[]])
+      .mockResolvedValueOnce([[{ total: 0 }]]);
+
+    await createCommerceRepository({ execute }).listOrders(4, { pageSize: 20, offset: 0 }, {});
+
+    const query = execute.mock.calls[0][0];
+    expect(query).toContain('JSON_ARRAYAGG(oi.product_name_snapshot) AS product_names');
+    expect(query).not.toContain('oi.unit_price_snapshot');
+  });
+});

@@ -620,6 +620,7 @@ export function createCommerceRepository(database) {
                 o.payment_status, o.estimated_delivery_start_date,
                 o.estimated_delivery_end_date, o.created_at,
                 GROUP_CONCAT(oi.status ORDER BY oi.id) AS item_statuses,
+                JSON_ARRAYAGG(oi.product_name_snapshot) AS product_names,
                 SUM(oi.quantity) AS item_count
          FROM orders o
          INNER JOIN order_items oi ON oi.order_id = o.id

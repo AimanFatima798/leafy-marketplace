@@ -18,6 +18,18 @@ function identifiers(value) {
   return result;
 }
 
+function productNames(value) {
+  if (Array.isArray(value)) return value.map(String);
+  if (Buffer.isBuffer(value)) value = value.toString('utf8');
+  if (typeof value !== 'string') return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
 function cartResponse(items, holidays = []) {
   let subtotal = 0n;
   const serialized = items.map((item) => {
@@ -241,6 +253,7 @@ export function createCommerceService(repository, { deliveryCalendarRepository }
           ...identifiers(order),
           total_amount: String(order.total_amount),
           item_count: Number(order.item_count),
+          product_names: productNames(order.product_names),
           status: deriveOrderStatus(order.item_statuses.split(',')),
           item_statuses: undefined,
         })),
