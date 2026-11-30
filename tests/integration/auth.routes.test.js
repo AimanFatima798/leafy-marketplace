@@ -2,6 +2,7 @@ import pino from 'pino';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
+import { ApplicationError } from '../../src/lib/application-error.js';
 
 const environment = {
   NODE_ENV: 'test',
@@ -143,6 +144,30 @@ describe('authentication routes', () => {
 
     expect(response.status).toBe(200);
     expect(context.authService.login).toHaveBeenCalledOnce();
+  });
+
+  it('returns retry timing when an account is temporarily locked', async () => {
+    context.authService.login.mockRejectedValueOnce(
+      new ApplicationError({
+        code: 'LOGIN_LOCKED',
+        message: 'Too many incorrect password attempts. Please wait before trying again.',
+        status: 429,
+        details: { retryAfterSeconds: 60 },
+      }),
+    );
+    const token = await csrf(agent);
+    const response = await agent
+      .post('/api/v1/auth/login')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', token)
+      .send({ email: 'ayesha@example.com', password: 'WrongPassword1' });
+
+    expect(response.status).toBe(429);
+    expect(response.headers['retry-after']).toBe('60');
+    expect(response.body.error).toMatchObject({
+      code: 'LOGIN_LOCKED',
+      details: { retryAfterSeconds: 60 },
+    });
   });
 
   it('requires authentication for the current user endpoint', async () => {

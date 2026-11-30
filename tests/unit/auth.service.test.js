@@ -11,6 +11,8 @@ function createService(overrides = {}) {
     registerCustomer: vi.fn(),
     registerNurseryOwner: vi.fn(),
     findUserByEmail: vi.fn(),
+    recordFailedLogin: vi.fn(),
+    resetLoginFailures: vi.fn(),
     createSession: vi.fn(),
     revokeSession: vi.fn(),
     createPasswordResetToken: vi.fn(),
@@ -73,6 +75,47 @@ describe('authentication service', () => {
     );
   });
 
+  it('locks an account for one minute after the fifth incorrect password', async () => {
+    const { service, repository } = createService();
+    repository.findUserByEmail.mockResolvedValue({
+      id: 8,
+      password_hash: 'stored-password-hash',
+      status: 'active',
+    });
+    repository.recordFailedLogin.mockResolvedValue({
+      failedAttempts: 5,
+      remainingAttempts: 0,
+      lockedUntil: new Date(Date.now() + 60_000),
+      retryAfterSeconds: 60,
+    });
+
+    await expect(
+      service.login({ email: 'ayesha@example.com', password: 'WrongPassword1' }),
+    ).rejects.toMatchObject({
+      code: 'LOGIN_LOCKED',
+      status: 429,
+      details: { retryAfterSeconds: 60 },
+    });
+    expect(repository.recordFailedLogin).toHaveBeenCalledWith(8);
+    expect(repository.createSession).not.toHaveBeenCalled();
+  });
+
+  it('rejects attempts during an active lock without checking the password again', async () => {
+    const { service, repository, passwordSecurity } = createService();
+    repository.findUserByEmail.mockResolvedValue({
+      id: 8,
+      password_hash: 'stored-password-hash',
+      status: 'active',
+      login_locked_until: new Date(Date.now() + 30_000),
+    });
+
+    await expect(
+      service.login({ email: 'ayesha@example.com', password: 'StrongPassword123' }),
+    ).rejects.toMatchObject({ code: 'LOGIN_LOCKED', status: 429 });
+    expect(passwordSecurity.compare).not.toHaveBeenCalled();
+    expect(repository.createSession).not.toHaveBeenCalled();
+  });
+
   it('creates an opaque hashed session for a valid login', async () => {
     const { service, repository } = createService({
       passwordSecurity: { compare: vi.fn().mockResolvedValue(true) },
@@ -100,6 +143,7 @@ describe('authentication service', () => {
     expect(repository.createSession.mock.calls[0][0].tokenHash.toString('hex')).not.toContain(
       result.token,
     );
+    expect(repository.resetLoginFailures).toHaveBeenCalledWith(8);
   });
 
   it('stores missing optional session metadata as SQL-safe null values', async () => {

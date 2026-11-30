@@ -6,6 +6,15 @@ import { createUniqueSlug } from '../lib/slug.js';
 const PASSWORD_HASH_ROUNDS = 12;
 const RESET_TOKEN_TTL_MINUTES = 30;
 
+function loginLockError(retryAfterSeconds) {
+  return new ApplicationError({
+    code: 'LOGIN_LOCKED',
+    message: 'Too many incorrect password attempts. Please wait before trying again.',
+    status: 429,
+    details: { retryAfterSeconds: Math.max(1, Number(retryAfterSeconds) || 60) },
+  });
+}
+
 function publicIdentity(identity) {
   return {
     id: String(identity.id),
@@ -66,6 +75,12 @@ export function createAuthService({
 
     async login({ email, password, ipAddress, userAgent }) {
       const user = await repository.findUserByEmail(email);
+      if (user?.login_locked_until) {
+        const retryAfterSeconds = Math.ceil(
+          (new Date(user.login_locked_until).getTime() - Date.now()) / 1000,
+        );
+        if (retryAfterSeconds > 0) throw loginLockError(retryAfterSeconds);
+      }
       const passwordMatches = user
         ? await passwordSecurity.compare(password, user.password_hash)
         : await passwordSecurity.compare(
@@ -74,6 +89,10 @@ export function createAuthService({
           );
 
       if (!user || !passwordMatches) {
+        if (user) {
+          const failure = await repository.recordFailedLogin(user.id);
+          if (failure?.lockedUntil) throw loginLockError(failure.retryAfterSeconds);
+        }
         throw new ApplicationError({
           code: 'INVALID_CREDENTIALS',
           message: 'The email or password is incorrect.',
@@ -87,6 +106,8 @@ export function createAuthService({
           status: 403,
         });
       }
+
+      await repository.resetLoginFailures(user.id);
 
       const token = createOpaqueToken();
       const expiresAt = new Date(Date.now() + environment.SESSION_TTL_HOURS * 60 * 60 * 1000);

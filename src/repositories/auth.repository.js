@@ -10,6 +10,8 @@ export function createAuthRepository(database) {
            u.role,
            u.status,
            u.email_verified_at,
+           u.login_failed_attempts,
+           u.login_locked_until,
            n.id AS nursery_id,
            n.approval_status AS nursery_status
          FROM users u
@@ -19,6 +21,69 @@ export function createAuthRepository(database) {
         [email],
       );
       return rows[0] ?? null;
+    },
+
+    async recordFailedLogin(userId) {
+      const connection = await database.getConnection();
+      try {
+        await connection.beginTransaction();
+        const [rows] = await connection.execute(
+          `SELECT login_failed_attempts, login_locked_until,
+                  CURRENT_TIMESTAMP(3) AS database_now
+           FROM users
+           WHERE id = ?
+           LIMIT 1
+           FOR UPDATE`,
+          [userId],
+        );
+        const state = rows[0];
+        if (!state) {
+          await connection.rollback();
+          return null;
+        }
+
+        const now = new Date(state.database_now);
+        const currentLock = state.login_locked_until ? new Date(state.login_locked_until) : null;
+        if (currentLock && currentLock > now) {
+          await connection.commit();
+          return {
+            failedAttempts: Number(state.login_failed_attempts),
+            remainingAttempts: 0,
+            lockedUntil: currentLock,
+            retryAfterSeconds: Math.max(1, Math.ceil((currentLock - now) / 1000)),
+          };
+        }
+
+        const failedAttempts = (currentLock ? 0 : Number(state.login_failed_attempts)) + 1;
+        const lockedUntil = failedAttempts >= 5 ? new Date(now.getTime() + 60 * 1000) : null;
+        await connection.execute(
+          `UPDATE users
+           SET login_failed_attempts = ?, login_locked_until = ?
+           WHERE id = ?`,
+          [failedAttempts, lockedUntil, userId],
+        );
+        await connection.commit();
+        return {
+          failedAttempts,
+          remainingAttempts: Math.max(0, 5 - failedAttempts),
+          lockedUntil,
+          retryAfterSeconds: lockedUntil ? 60 : 0,
+        };
+      } catch (error) {
+        await connection.rollback();
+        throw error;
+      } finally {
+        connection.release();
+      }
+    },
+
+    async resetLoginFailures(userId) {
+      await database.execute(
+        `UPDATE users
+         SET login_failed_attempts = 0, login_locked_until = NULL
+         WHERE id = ? AND (login_failed_attempts <> 0 OR login_locked_until IS NOT NULL)`,
+        [userId],
+      );
     },
 
     async findSessionIdentity(tokenHash) {
@@ -186,10 +251,12 @@ export function createAuthRepository(database) {
           return false;
         }
 
-        await connection.execute('UPDATE users SET password_hash = ? WHERE id = ?', [
-          passwordHash,
-          resetToken.user_id,
-        ]);
+        await connection.execute(
+          `UPDATE users
+           SET password_hash = ?, login_failed_attempts = 0, login_locked_until = NULL
+           WHERE id = ?`,
+          [passwordHash, resetToken.user_id],
+        );
         await connection.execute(
           'UPDATE password_reset_tokens SET used_at = CURRENT_TIMESTAMP(3) WHERE id = ?',
           [resetToken.id],

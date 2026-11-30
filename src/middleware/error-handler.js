@@ -52,6 +52,9 @@ export function errorHandler(error, request, response, _next) {
         'Request failed because an upstream service was unavailable',
       );
     }
+    if (error.code === 'LOGIN_LOCKED' && error.details?.retryAfterSeconds) {
+      response.set('Retry-After', String(error.details.retryAfterSeconds));
+    }
     return sendError(
       response,
       {

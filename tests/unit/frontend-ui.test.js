@@ -91,6 +91,15 @@ describe('frontend output encoding', () => {
     expect(routes).not.toMatch(/z\.enum\(\[['"]cod['"],\s*['"]card['"]\]\)/);
   });
 
+  it('shows a one-minute login countdown after five incorrect password attempts', async () => {
+    const app = await fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8');
+
+    expect(app).toContain("error.code === 'LOGIN_LOCKED'");
+    expect(app).toContain('function startLoginLockout(form, retryAfterSeconds)');
+    expect(app).toContain('Try again in ${loginCountdown(remaining)}');
+    expect(app).toContain('window.setInterval(update, 1000)');
+  });
+
   it('auto-updates nursery fulfilment from one accessible status dropdown', async () => {
     const [pages, app] = await Promise.all([
       fs.readFile(new URL('../../public/js/pages/nursery.pages.js', import.meta.url), 'utf8'),

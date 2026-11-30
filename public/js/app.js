@@ -79,6 +79,7 @@ const state = {
   pendingWishlistPlantIds: new Set(),
 };
 const PENDING_GUEST_CHECKOUT_KEY = 'leafy.pendingGuestCheckout.v1';
+const loginLockTimers = new WeakMap();
 
 function pendingGuestCheckoutAccess(items) {
   const cartSignature = JSON.stringify(items);
@@ -512,9 +513,52 @@ function feedback(form, message, type = 'error') {
   region.className = `form-feedback ${type}`;
 }
 
+function loginCountdown(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+function startLoginLockout(form, retryAfterSeconds) {
+  const existingTimer = loginLockTimers.get(form);
+  if (existingTimer) window.clearInterval(existingTimer);
+  const submit = form.querySelector('button[type="submit"]');
+  if (!submit) return;
+  submit.dataset.defaultLabel ||= submit.textContent;
+  const lockedUntil = Date.now() + Math.max(1, retryAfterSeconds) * 1000;
+  form.dataset.loginLockedUntil = String(lockedUntil);
+
+  const update = () => {
+    if (!form.isConnected) {
+      window.clearInterval(loginLockTimers.get(form));
+      loginLockTimers.delete(form);
+      return;
+    }
+    const remaining = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000));
+    if (remaining === 0) {
+      window.clearInterval(loginLockTimers.get(form));
+      loginLockTimers.delete(form);
+      delete form.dataset.loginLockedUntil;
+      submit.disabled = false;
+      submit.textContent = submit.dataset.defaultLabel;
+      feedback(form, 'You can try signing in again.', 'success');
+      return;
+    }
+    submit.disabled = true;
+    submit.textContent = `Try again in ${loginCountdown(remaining)}`;
+    feedback(
+      form,
+      `Too many incorrect password attempts. Try again in ${loginCountdown(remaining)}.`,
+    );
+  };
+
+  update();
+  loginLockTimers.set(form, window.setInterval(update, 1000));
+}
+
 function setSubmitting(form, submitting) {
+  const loginLocked = Number(form.dataset.loginLockedUntil || 0) > Date.now();
   form.querySelectorAll('button[type="submit"], button:not([type])').forEach((button) => {
-    button.disabled = submitting;
+    button.disabled = submitting || loginLocked;
   });
   if (form.dataset.form === 'fulfilment') {
     const select = form.querySelector('select[name="status"]');
@@ -814,7 +858,11 @@ async function handleForm(event) {
       const select = form.querySelector('select[name="status"]');
       if (select?.dataset.currentStatus) select.value = select.dataset.currentStatus;
     }
-    feedback(form, formError(error));
+    if (form.dataset.form === 'login' && error.code === 'LOGIN_LOCKED') {
+      startLoginLockout(form, Number(error.details?.retryAfterSeconds) || 60);
+    } else {
+      feedback(form, formError(error));
+    }
   } finally {
     setSubmitting(form, false);
   }
