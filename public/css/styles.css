@@ -2386,11 +2386,20 @@ dd,
   border-top: 1px solid var(--leafy-border);
 }
 
+.report-callout {
+  padding-block: clamp(1.25rem, 2vw, 1.75rem);
+}
+
+.report-callout .eyebrow {
+  margin-bottom: 0.35rem;
+}
+
 .report-callout strong {
   display: block;
   color: var(--leafy-green-dark);
   font-family: Georgia, serif;
   font-size: clamp(2.5rem, 6vw, 5rem);
+  line-height: 1.05;
 }
 
 .app-toast {

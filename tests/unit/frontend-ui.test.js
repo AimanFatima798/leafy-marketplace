@@ -485,7 +485,8 @@ describe('frontend output encoding', () => {
     expect(adminPages).toContain('Platform earnings (${report.commissionRate}%)');
     expect(adminPages).toContain('Total platform earnings');
     expect(adminPages).toContain('Platform charges by nursery');
-    expect(adminPages).toContain('Delivery charges and nursery earnings are not included.');
+    expect(adminPages).not.toContain('platform charge from delivered, eligible plant sales');
+    expect(adminPages).not.toContain('Delivery charges and nursery earnings are not included.');
     expect(adminPages).not.toContain('Delivered marketplace value');
     expect(adminPages).not.toContain('report.completedSales');
   });
