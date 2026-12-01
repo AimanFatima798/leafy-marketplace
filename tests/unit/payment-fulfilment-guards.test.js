@@ -19,11 +19,19 @@ describe('unpaid card order fulfilment guards', () => {
   });
 
   it('does not count unpaid card orders as completed platform sales', async () => {
-    const query = vi.fn().mockResolvedValue([[{ completed_sales: '0.00' }]]);
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce([[{ platform_revenue: '0.00' }]])
+      .mockResolvedValueOnce([[]]);
 
     await createAdminRepository({ query }).reports();
 
     expect(query.mock.calls[0][0]).toContain(verifiedOrCod);
+    expect(query.mock.calls[1][0]).toContain(verifiedOrCod);
+    expect(query.mock.calls[0][1]).toEqual([0.3]);
+    expect(query.mock.calls[1][1]).toEqual([0.3]);
+    expect(query.mock.calls[0][0]).not.toContain('delivery_amount');
+    expect(query.mock.calls[1][0]).not.toContain('delivery_amount');
   });
 
   it('prevents a direct nursery status update for an unpaid card item', async () => {

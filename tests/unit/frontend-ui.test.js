@@ -476,6 +476,20 @@ describe('frontend output encoding', () => {
     expect(app).toContain('adminOrderDetailPage(match[1])');
   });
 
+  it('shows only the 30 percent platform earnings in admin revenue views', async () => {
+    const adminPages = await fs.readFile(
+      new URL('../../public/js/pages/admin.pages.js', import.meta.url),
+      'utf8',
+    );
+
+    expect(adminPages).toContain('Platform earnings (${report.commissionRate}%)');
+    expect(adminPages).toContain('Total platform earnings');
+    expect(adminPages).toContain('Platform charges by nursery');
+    expect(adminPages).toContain('Delivery charges and nursery earnings are not included.');
+    expect(adminPages).not.toContain('Delivered marketplace value');
+    expect(adminPages).not.toContain('report.completedSales');
+  });
+
   it('does not add sensitive card columns to the payment schema', async () => {
     const migration = await fs.readFile(
       new URL('../../database/migrations/002_real_card_payments.sql', import.meta.url),

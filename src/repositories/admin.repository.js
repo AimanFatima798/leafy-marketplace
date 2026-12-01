@@ -1,3 +1,5 @@
+import { PLATFORM_COMMISSION_RATE } from '../lib/platform-commission.js';
+
 const orderStatusConditions = {
   active: `EXISTS (
     SELECT 1 FROM order_items status_oi
@@ -17,6 +19,13 @@ const orderStatusConditions = {
     WHERE status_oi.order_id = o.id AND status_oi.status <> 'cancelled'
   )`,
 };
+
+const qualifyingDeliveredSale = `oi.status = 'delivered'
+  AND (o.payment_method = 'cod' OR o.payment_status = 'paid')
+  AND NOT EXISTS (
+    SELECT 1 FROM payment_transactions pt
+    WHERE pt.order_id = o.id AND pt.provider = 'simulation'
+  )`;
 
 export function createAdminRepository(database) {
   return {
@@ -396,17 +405,26 @@ export function createAdminRepository(database) {
            (SELECT COUNT(*) FROM nurseries WHERE approval_status = 'approved') AS approved_nurseries,
            (SELECT COUNT(*) FROM plants WHERE status = 'active') AS active_products,
            (SELECT COUNT(*) FROM orders) AS orders,
-           (SELECT COALESCE(SUM(oi.unit_price_snapshot * oi.quantity), 0)
+           (SELECT COALESCE(SUM(ROUND(oi.unit_price_snapshot * oi.quantity * ?, 2)), 0)
               FROM order_items oi
               INNER JOIN orders o ON o.id = oi.order_id
-              WHERE oi.status = 'delivered'
-                AND (o.payment_method = 'cod' OR o.payment_status = 'paid')
-                AND NOT EXISTS (
-                  SELECT 1 FROM payment_transactions pt
-                  WHERE pt.order_id = o.id AND pt.provider = 'simulation'
-                )) AS completed_sales`,
+              WHERE ${qualifyingDeliveredSale}) AS platform_revenue`,
+        [PLATFORM_COMMISSION_RATE],
       );
-      return rows[0];
+      const [nurseryCommissions] = await database.query(
+        `SELECT n.id AS nursery_id, n.name AS nursery_name,
+                COUNT(DISTINCT oi.order_id) AS delivered_orders,
+                SUM(oi.quantity) AS delivered_units,
+                SUM(ROUND(oi.unit_price_snapshot * oi.quantity * ?, 2)) AS platform_charge
+         FROM order_items oi
+         INNER JOIN orders o ON o.id = oi.order_id
+         INNER JOIN nurseries n ON n.id = oi.nursery_id
+         WHERE ${qualifyingDeliveredSale}
+         GROUP BY n.id, n.name
+         ORDER BY platform_charge DESC, n.name ASC`,
+        [PLATFORM_COMMISSION_RATE],
+      );
+      return { ...rows[0], nursery_commissions: nurseryCommissions };
     },
   };
 }

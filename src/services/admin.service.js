@@ -3,6 +3,7 @@ import { deliveryEstimateFromSnapshot } from '../lib/delivery-estimate.js';
 import { paginationMeta } from '../lib/pagination.js';
 import { createUniqueSlug } from '../lib/slug.js';
 import { deriveOrderStatus } from '../lib/order-status.js';
+import { PLATFORM_COMMISSION_PERCENT } from '../lib/platform-commission.js';
 
 function serializeIds(value) {
   const result = { ...value };
@@ -197,7 +198,15 @@ export function createAdminService(repository, { deliveryCalendarRepository } = 
         approvedNurseries: Number(result.approved_nurseries),
         activeProducts: Number(result.active_products),
         orders: Number(result.orders),
-        completedSales: String(result.completed_sales),
+        commissionRate: PLATFORM_COMMISSION_PERCENT,
+        platformRevenue: String(result.platform_revenue),
+        nurseryCommissions: result.nursery_commissions.map((row) => ({
+          nurseryId: String(row.nursery_id),
+          nurseryName: row.nursery_name,
+          deliveredOrders: Number(row.delivered_orders),
+          deliveredUnits: Number(row.delivered_units),
+          platformCharge: String(row.platform_charge),
+        })),
       };
     },
   };

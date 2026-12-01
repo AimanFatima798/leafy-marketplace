@@ -81,4 +81,43 @@ describe('marketplace services', () => {
     ).rejects.toMatchObject({ code: 'SELF_SUSPENSION_FORBIDDEN', status: 409 });
     expect(repository.updateUserStatus).not.toHaveBeenCalled();
   });
+
+  it('returns only the 30 percent platform earnings with a nursery breakdown', async () => {
+    const repository = {
+      reports: vi.fn().mockResolvedValue({
+        customers: 8,
+        approved_nurseries: 2,
+        active_products: 12,
+        orders: 5,
+        platform_revenue: '929.70',
+        nursery_commissions: [
+          {
+            nursery_id: 4,
+            nursery_name: 'Verdant Corner Nursery',
+            delivered_orders: 2,
+            delivered_units: 3,
+            platform_charge: '929.70',
+          },
+        ],
+      }),
+    };
+
+    await expect(createAdminService(repository).reports()).resolves.toEqual({
+      customers: 8,
+      approvedNurseries: 2,
+      activeProducts: 12,
+      orders: 5,
+      commissionRate: 30,
+      platformRevenue: '929.70',
+      nurseryCommissions: [
+        {
+          nurseryId: '4',
+          nurseryName: 'Verdant Corner Nursery',
+          deliveredOrders: 2,
+          deliveredUnits: 3,
+          platformCharge: '929.70',
+        },
+      ],
+    });
+  });
 });
