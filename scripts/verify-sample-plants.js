@@ -24,7 +24,7 @@ try {
      INNER JOIN nurseries n ON n.id = p.nursery_id
      INNER JOIN categories c ON c.id = p.category_id
      LEFT JOIN plant_images pi ON pi.plant_id = p.id AND pi.sort_order = 0
-     WHERE n.slug = ? AND p.status = 'active'
+     WHERE n.slug = ? AND p.status = 'active' AND p.is_admin_suspended = FALSE
      ORDER BY p.name`,
     [DEMO_NURSERY_SLUG],
   );

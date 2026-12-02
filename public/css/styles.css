@@ -1715,7 +1715,8 @@ body.dashboard-view {
 
 .status-pending,
 .status-packed,
-.status-processing {
+.status-processing,
+.status-out_of_stock {
   color: #6e4a13;
   background: #f8e9c6;
   border-color: #efd89f;

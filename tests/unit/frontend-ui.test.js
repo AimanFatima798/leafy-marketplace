@@ -476,6 +476,38 @@ describe('frontend output encoding', () => {
     expect(app).toContain('adminOrderDetailPage(match[1])');
   });
 
+  it('keeps Admin moderation to Active and Suspended products', async () => {
+    const adminPages = await fs.readFile(
+      new URL('../../public/js/pages/admin.pages.js', import.meta.url),
+      'utf8',
+    );
+    const moderation = adminPages.slice(
+      adminPages.indexOf('export async function adminPlantsPage'),
+      adminPages.indexOf('export async function adminOrdersPage'),
+    );
+
+    expect(moderation).toContain('<option value="">All Statuses</option>');
+    expect(moderation).toContain("['active', 'Active']");
+    expect(moderation).toContain("['suspended', 'Suspended']");
+    expect(moderation).not.toContain("'draft'");
+    expect(moderation).not.toContain("'archived'");
+    expect(moderation).toContain("plant.is_admin_suspended ? 'Reactivate' : 'Suspend'");
+  });
+
+  it('shows all owner lifecycle states while protecting Admin suspension', async () => {
+    const nurseryPages = await fs.readFile(
+      new URL('../../public/js/pages/nursery.pages.js', import.meta.url),
+      'utf8',
+    );
+
+    expect(nurseryPages).toContain("option('draft', 'Draft'");
+    expect(nurseryPages).toContain("option('active', 'Active'");
+    expect(nurseryPages).toContain("option('inactive', 'Inactive'");
+    expect(nurseryPages).toContain("option('archived', 'Archived'");
+    expect(nurseryPages).toContain('Suspended by Admin');
+    expect(nurseryPages).toContain('Out of Stock is applied automatically');
+  });
+
   it('shows only the 30 percent platform earnings in admin revenue views', async () => {
     const adminPages = await fs.readFile(
       new URL('../../public/js/pages/admin.pages.js', import.meta.url),

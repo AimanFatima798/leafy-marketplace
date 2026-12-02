@@ -18,7 +18,8 @@ try {
     `SELECT p.id, p.stock_quantity, n.id AS nursery_id, n.owner_user_id
      FROM plants p
      INNER JOIN nurseries n ON n.id = p.nursery_id
-     WHERE p.status = 'active' AND p.stock_quantity > 0 AND n.approval_status = 'approved'
+     WHERE p.status = 'active' AND p.is_admin_suspended = FALSE
+       AND p.stock_quantity > 0 AND n.approval_status = 'approved'
      ORDER BY p.id
      LIMIT 1`,
   );

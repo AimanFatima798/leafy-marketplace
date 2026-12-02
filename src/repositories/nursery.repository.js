@@ -1,3 +1,5 @@
+import { isAdminSuspended } from '../lib/product-status.js';
+
 export function createNurseryRepository(database) {
   async function listPlantImages(plantId, connection = database) {
     const [rows] = await connection.execute(
@@ -63,7 +65,8 @@ export function createNurseryRepository(database) {
       const [rows] = await database.execute(
         `SELECT p.id, p.slug, p.name, p.price, p.currency, p.stock_quantity,
                 p.low_stock_threshold, p.delivery_min_days, p.delivery_max_days,
-                p.plant_type, p.light_level, p.status,
+                p.plant_type, p.light_level, p.status, p.is_admin_suspended,
+                p.admin_suspended_at,
                 p.is_featured, p.created_at, p.updated_at,
                 c.id AS category_id, c.name AS category_name,
                 (SELECT pi.image_url FROM plant_images pi WHERE pi.plant_id = p.id ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url
@@ -81,15 +84,17 @@ export function createNurseryRepository(database) {
       return { items: rows, total: Number(countRows[0].total) };
     },
 
-    async findOwnedPlant(nurseryId, plantId, connection = database) {
+    async findOwnedPlant(nurseryId, plantId, connection = database, lock = false) {
       const [rows] = await connection.execute(
         `SELECT id, nursery_id, category_id, slug, name, price, currency, stock_quantity,
                 low_stock_threshold, delivery_min_days, delivery_max_days,
                 description, plant_type, light_level, soil_info,
-                care_info, status, is_featured, created_at, updated_at
+                care_info, status, is_admin_suspended, admin_suspended_at,
+                is_featured, created_at, updated_at
          FROM plants
          WHERE id = ? AND nursery_id = ?
-         LIMIT 1`,
+         LIMIT 1
+         ${lock ? 'FOR UPDATE' : ''}`,
         [plantId, nurseryId],
       );
       return rows[0] ?? null;
@@ -172,10 +177,14 @@ export function createNurseryRepository(database) {
       const connection = await database.getConnection();
       try {
         await connection.beginTransaction();
-        const existing = await this.findOwnedPlant(nurseryId, plantId, connection);
+        const existing = await this.findOwnedPlant(nurseryId, plantId, connection, true);
         if (!existing) {
           await connection.rollback();
           return null;
+        }
+        if (isAdminSuspended(existing) && updates.status !== undefined) {
+          await connection.rollback();
+          return { adminSuspended: true };
         }
         if (updates.categoryId) {
           const [categoryRows] = await connection.execute(

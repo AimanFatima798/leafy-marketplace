@@ -8,6 +8,7 @@ const SORT_SQL = {
 
 const PUBLIC_CATALOGUE_CONDITIONS = [
   "p.status = 'active'",
+  'p.is_admin_suspended = FALSE',
   'c.is_active = TRUE',
   "n.approval_status = 'approved'",
 ];
@@ -122,7 +123,7 @@ export function createCatalogueRepository(database) {
          FROM plants p
          INNER JOIN categories c ON c.id = p.category_id AND c.is_active = TRUE
          INNER JOIN nurseries n ON n.id = p.nursery_id AND n.approval_status = 'approved'
-         WHERE p.slug = ? AND p.status = 'active'
+         WHERE p.slug = ? AND p.status = 'active' AND p.is_admin_suspended = FALSE
          LIMIT 1`,
         [slug],
       );
@@ -142,7 +143,8 @@ export function createCatalogueRepository(database) {
       const [rows] = await database.execute(
         `SELECT c.id, c.name, c.slug, c.description, COUNT(p.id) AS plant_count
          FROM categories c
-         LEFT JOIN plants p ON p.category_id = c.id AND p.status = 'active'
+         LEFT JOIN plants p ON p.category_id = c.id
+           AND p.status = 'active' AND p.is_admin_suspended = FALSE
          WHERE c.is_active = TRUE
          GROUP BY c.id
          ORDER BY c.name`,

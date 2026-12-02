@@ -4,6 +4,11 @@ import { paginationMeta } from '../lib/pagination.js';
 import { createUniqueSlug } from '../lib/slug.js';
 import { deriveOrderStatus } from '../lib/order-status.js';
 import { PLATFORM_COMMISSION_PERCENT } from '../lib/platform-commission.js';
+import {
+  deriveProductStatus,
+  isAdminSuspended,
+  ownerPublicationStatus,
+} from '../lib/product-status.js';
 
 function serializeIds(value) {
   const result = { ...value };
@@ -141,6 +146,13 @@ export function createAdminService(repository, { deliveryCalendarRepository } = 
           status: 404,
         });
       }
+      if (result.invalidState) {
+        throw new ApplicationError({
+          code: 'INVALID_PLANT_MODERATION',
+          message: `This product cannot be changed from ${result.currentStatus}.`,
+          status: 409,
+        });
+      }
       return serializeIds(result);
     },
     async listPlants(filters, pagination) {
@@ -150,6 +162,9 @@ export function createAdminService(repository, { deliveryCalendarRepository } = 
           ...serializeIds(plant),
           price: String(plant.price),
           stock_quantity: Number(plant.stock_quantity),
+          publication_status: ownerPublicationStatus(plant),
+          is_admin_suspended: isAdminSuspended(plant),
+          status: deriveProductStatus(plant),
         })),
         meta: paginationMeta({ ...pagination, total: result.total }),
       };

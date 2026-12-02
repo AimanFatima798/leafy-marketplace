@@ -83,14 +83,25 @@ export async function adminUsersPage(url) {
 }
 
 export async function adminPlantsPage(url) {
-  const status = url.searchParams.get('status') || '';
+  const requestedStatus = url.searchParams.get('status');
+  const status = ['active', 'suspended'].includes(requestedStatus) ? requestedStatus : '';
   const { data, meta } = await api(`/admin/plants?pageSize=50${status ? `&status=${status}` : ''}`);
   return {
     title: 'Plant moderation',
     html: layout(
       'Plant moderation',
       '/admin/plants',
-      `<div class="results-toolbar"><p>${meta.total} listing${meta.total === 1 ? '' : 's'}</p><form action="/admin/plants" data-navigation-form><label>Status<select name="status"><option value="">All statuses</option>${['draft', 'active', 'archived', 'suspended'].map((value) => `<option value="${value}" ${value === status ? 'selected' : ''}>${value}</option>`).join('')}</select></label></form></div><section class="dashboard-card responsive-table"><table><thead><tr><th>Plant</th><th>Nursery</th><th>Price</th><th>Stock</th><th>Status</th><th>Moderate</th></tr></thead><tbody>${data.map((plant) => `<tr><td><strong>${escapeHtml(plant.name)}</strong><small>${escapeHtml(plant.category_name)}</small></td><td>${escapeHtml(plant.nursery_name)}</td><td>${formatMoney(plant.price, plant.currency)}</td><td>${plant.stock_quantity}</td><td>${statusChip(plant.status)}</td><td><button class="btn btn-sm btn-outline-dark" data-action="plant-status" data-plant-id="${plant.id}" data-status="${plant.status}">${plant.status === 'suspended' ? 'Restore' : 'Suspend'}</button></td></tr>`).join('')}</tbody></table></section>`,
+      `<div class="results-toolbar"><p>${meta.total} listing${meta.total === 1 ? '' : 's'}</p><form action="/admin/plants" data-navigation-form><label>Status<select name="status"><option value="">All Statuses</option>${[
+        ['active', 'Active'],
+        ['suspended', 'Suspended'],
+      ]
+        .map(
+          ([value, label]) =>
+            `<option value="${value}" ${value === status ? 'selected' : ''}>${label}</option>`,
+        )
+        .join(
+          '',
+        )}</select></label></form></div><section class="dashboard-card responsive-table"><table><thead><tr><th>Plant</th><th>Nursery</th><th>Price</th><th>Stock</th><th>Status</th><th>Moderate</th></tr></thead><tbody>${data.map((plant) => `<tr><td><strong>${escapeHtml(plant.name)}</strong><small>${escapeHtml(plant.category_name)}</small></td><td>${escapeHtml(plant.nursery_name)}</td><td>${formatMoney(plant.price, plant.currency)}</td><td>${plant.stock_quantity}</td><td>${statusChip(plant.status)}</td><td><button class="btn btn-sm btn-outline-dark" data-action="plant-status" data-plant-id="${plant.id}" data-status="${plant.is_admin_suspended ? 'suspended' : 'active'}">${plant.is_admin_suspended ? 'Reactivate' : 'Suspend'}</button></td></tr>`).join('')}</tbody></table></section>`,
     ),
   };
 }

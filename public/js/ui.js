@@ -70,7 +70,9 @@ export function deliveryEstimateMarkup(estimate, { compact = false } = {}) {
 }
 
 export function statusChip(status) {
-  const label = String(status ?? 'unknown').replaceAll('_', ' ');
+  const label = String(status ?? 'unknown')
+    .replaceAll('_', ' ')
+    .replace(/\b\w/g, (character) => character.toUpperCase());
   return `<span class="status-chip status-${escapeHtml(status)}">${escapeHtml(label)}</span>`;
 }
 

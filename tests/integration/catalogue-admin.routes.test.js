@@ -296,6 +296,62 @@ describe('catalogue, nursery and admin route boundaries', () => {
     );
   });
 
+  it('allows owner lifecycle states but rejects the Admin-only suspended value', async () => {
+    const identity = {
+      id: 7,
+      name: 'Owner',
+      email: 'owner@example.com',
+      role: 'nursery_owner',
+      status: 'active',
+      nursery_id: 3,
+      nursery_status: 'approved',
+    };
+    const { app, nurseryService } = createContext(identity);
+    const agent = request.agent(app);
+    const token = await signIn(agent);
+
+    const inactive = await agent
+      .patch('/api/v1/nursery/plants/4')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', token)
+      .send({ status: 'inactive' });
+    const suspended = await agent
+      .patch('/api/v1/nursery/plants/4')
+      .set('Origin', environment.APP_ORIGIN)
+      .set('X-CSRF-Token', token)
+      .send({ status: 'suspended' });
+
+    expect(inactive.status).toBe(200);
+    expect(nurseryService.updatePlant).toHaveBeenCalledWith('3', '4', {
+      status: 'inactive',
+    });
+    expect(suspended.status).toBe(422);
+  });
+
+  it('accepts only Active and Suspended Admin plant filters', async () => {
+    const identity = {
+      id: 1,
+      name: 'Admin',
+      email: 'admin@example.com',
+      role: 'admin',
+      status: 'active',
+    };
+    const { app, adminService } = createContext(identity);
+    adminService.listPlants = vi.fn().mockResolvedValue({ items: [], meta: {} });
+    const agent = request.agent(app);
+    await signIn(agent);
+
+    const active = await agent.get('/api/v1/admin/plants?status=active');
+    const draft = await agent.get('/api/v1/admin/plants?status=draft');
+
+    expect(active.status).toBe(200);
+    expect(adminService.listPlants).toHaveBeenCalledWith(
+      { status: 'active' },
+      { page: 1, pageSize: 12, offset: 0 },
+    );
+    expect(draft.status).toBe(422);
+  });
+
   it('blocks non-admin users from admin reports', async () => {
     const identity = {
       id: 2,

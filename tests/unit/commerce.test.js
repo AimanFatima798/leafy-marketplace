@@ -111,6 +111,7 @@ describe('commerce service', () => {
           quantity: 2,
           stock_quantity: 1,
           status: 'active',
+          is_admin_suspended: 0,
           nursery_status: 'approved',
         },
       ]),
@@ -122,6 +123,27 @@ describe('commerce service', () => {
     expect(result.totalAmount).toBe('751.00');
     expect(result.items[0].available).toBe(false);
     expect(result.deliveryEstimate).toMatchObject({ minDays: 3, maxDays: 5 });
+  });
+
+  it('marks an Admin-suspended cart product unavailable even when stock remains', async () => {
+    const repository = {
+      getCart: vi.fn().mockResolvedValue([
+        {
+          id: 1,
+          plant_id: 8,
+          price: '250.00',
+          quantity: 1,
+          stock_quantity: 5,
+          status: 'active',
+          is_admin_suspended: 1,
+          nursery_status: 'approved',
+        },
+      ]),
+    };
+
+    const result = await createCommerceService(repository).cart('4');
+
+    expect(result.items[0].available).toBe(false);
   });
 
   it('returns a conflict when checkout stock changed', async () => {

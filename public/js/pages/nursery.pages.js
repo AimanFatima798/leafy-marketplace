@@ -105,8 +105,8 @@ function imageUploadSection(configuration) {
 function plantForm({ categories, configuration, plant }) {
   const editing = Boolean(plant);
   const value = (key, fallback = '') => escapeHtml(plant?.[key] ?? fallback);
-  const currentStatus = plant?.status ?? 'draft';
-  const suspended = currentStatus === 'suspended';
+  const currentStatus = plant?.publication_status ?? 'draft';
+  const suspended = Boolean(plant?.is_admin_suspended);
   return `<form class="dashboard-card surface-form wide-form" data-form="plant" data-plant-image-form data-plant-id="${plant?.id ?? ''}" data-upload-configured="${configuration.configured}" data-upload-prefix="${configuration.uploadPrefix ?? ''}" data-existing-images="${escapeHtml(JSON.stringify(plant?.images ?? []))}">
     <div class="form-grid">
       <label>Plant name<input name="name" required maxlength="160" value="${value('name')}"></label>
@@ -116,7 +116,7 @@ function plantForm({ categories, configuration, plant }) {
       <label>Low-stock alert<input name="lowStockThreshold" type="number" min="0" required value="${value('low_stock_threshold', 5)}"></label>
       <label>Minimum delivery days<input name="deliveryMinDays" type="number" min="1" max="60" required value="${value('delivery_min_days', 3)}"><small>Used to calculate the estimated delivery range</small></label>
       <label>Maximum delivery days<input name="deliveryMaxDays" type="number" min="1" max="60" required value="${value('delivery_max_days', 5)}"><small>Must be equal to or greater than minimum</small></label>
-      <label>Listing status<select name="status" ${suspended ? 'disabled' : ''}>${option('draft', 'Draft', currentStatus)}${option('active', 'Published', currentStatus)}${option('archived', 'Archived', currentStatus)}${suspended ? option('suspended', 'Suspended by admin', currentStatus) : ''}</select></label>
+      <label>Listing status<select name="status" ${suspended ? 'disabled' : ''}>${option('draft', 'Draft', currentStatus)}${option('active', 'Active', currentStatus)}${option('inactive', 'Inactive', currentStatus)}${option('archived', 'Archived', currentStatus)}</select>${suspended ? '<small class="text-danger">Suspended by Admin. You can edit product details, but only an Admin can reactivate this listing.</small>' : '<small>Out of Stock is applied automatically when stock reaches zero.</small>'}</label>
       <label>Plant type<select name="plantType">${option('indoor', 'Indoor', plant?.plant_type ?? 'indoor')}${option('outdoor', 'Outdoor', plant?.plant_type)}${option('both', 'Both', plant?.plant_type)}</select></label>
       <label>Light level<select name="lightLevel">${option('low', 'Low', plant?.light_level ?? 'low')}${option('medium', 'Medium', plant?.light_level)}${option('bright_indirect', 'Bright indirect', plant?.light_level)}${option('direct', 'Direct', plant?.light_level)}</select></label>
     </div>

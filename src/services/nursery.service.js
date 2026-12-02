@@ -1,6 +1,11 @@
 import { ApplicationError } from '../lib/application-error.js';
 import { paginationMeta } from '../lib/pagination.js';
 import { createUniqueSlug } from '../lib/slug.js';
+import {
+  deriveProductStatus,
+  isAdminSuspended,
+  ownerPublicationStatus,
+} from '../lib/product-status.js';
 
 function serializePlant(plant) {
   return {
@@ -13,6 +18,9 @@ function serializePlant(plant) {
     low_stock_threshold: Number(plant.low_stock_threshold),
     delivery_min_days: Number(plant.delivery_min_days),
     delivery_max_days: Number(plant.delivery_max_days),
+    publication_status: ownerPublicationStatus(plant),
+    is_admin_suspended: isAdminSuspended(plant),
+    status: deriveProductStatus(plant),
     ...(plant.images
       ? {
           images: plant.images.map((image) => ({
@@ -176,6 +184,15 @@ export function createNurseryService(repository, { imageStorage, logger } = {}) 
         throw new ApplicationError({
           code: 'INVALID_PLANT_IMAGE',
           message: 'One of the selected images no longer exists.',
+          status: 409,
+        });
+      }
+      if (result.adminSuspended) {
+        await removeStoredImages(uploadedStorageRecords(prepared));
+        throw new ApplicationError({
+          code: 'PLANT_ADMIN_SUSPENDED',
+          message:
+            'This product is suspended by an administrator. Its listing status cannot be changed.',
           status: 409,
         });
       }

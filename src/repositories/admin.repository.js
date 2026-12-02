@@ -1,4 +1,5 @@
 import { PLATFORM_COMMISSION_RATE } from '../lib/platform-commission.js';
+import { isAdminSuspended, ownerPublicationStatus } from '../lib/product-status.js';
 
 const orderStatusConditions = {
   active: `EXISTS (
@@ -220,7 +221,8 @@ export function createAdminRepository(database) {
       try {
         await connection.beginTransaction();
         const [rows] = await connection.execute(
-          'SELECT id, status, nursery_id FROM plants WHERE id = ? LIMIT 1 FOR UPDATE',
+          `SELECT id, status, is_admin_suspended, nursery_id
+           FROM plants WHERE id = ? LIMIT 1 FOR UPDATE`,
           [plantId],
         );
         const plant = rows[0];
@@ -228,12 +230,41 @@ export function createAdminRepository(database) {
           await connection.rollback();
           return null;
         }
-        await connection.execute('UPDATE plants SET status = ? WHERE id = ?', [status, plantId]);
+        const shouldSuspend = status === 'suspended';
+        const currentlySuspended = isAdminSuspended(plant);
+        const publicationStatus = ownerPublicationStatus(plant);
+        if (publicationStatus !== 'active' || shouldSuspend === currentlySuspended) {
+          await connection.rollback();
+          return {
+            invalidState: true,
+            currentStatus: currentlySuspended ? 'suspended' : plant.status,
+          };
+        }
+        await connection.execute(
+          `UPDATE plants
+           SET status = ?,
+               is_admin_suspended = ?,
+               admin_suspended_at = ?,
+               admin_suspended_by = ?
+           WHERE id = ?`,
+          [
+            publicationStatus,
+            shouldSuspend,
+            shouldSuspend ? new Date() : null,
+            shouldSuspend ? actorId : null,
+            plantId,
+          ],
+        );
         await connection.execute(
           `INSERT INTO audit_logs
              (actor_user_id, action, entity_type, entity_id, metadata, ip_address)
            VALUES (?, 'plant.moderated', 'plant', ?, ?, ?)`,
-          [actorId, plantId, JSON.stringify({ from: plant.status, to: status }), ipAddress],
+          [
+            actorId,
+            plantId,
+            JSON.stringify({ from: currentlySuspended ? 'suspended' : 'active', to: status }),
+            ipAddress,
+          ],
         );
         await connection.commit();
         return { id: plantId, status };
@@ -246,12 +277,12 @@ export function createAdminRepository(database) {
     },
 
     async listPlants({ status, search, pageSize, offset }) {
-      const conditions = [];
+      const conditions = [
+        "(p.status = 'active' OR (p.status = 'suspended' AND p.is_admin_suspended = TRUE))",
+      ];
       const parameters = [];
-      if (status) {
-        conditions.push('p.status = ?');
-        parameters.push(status);
-      }
+      if (status === 'active') conditions.push('p.is_admin_suspended = FALSE');
+      if (status === 'suspended') conditions.push('p.is_admin_suspended = TRUE');
       if (search) {
         conditions.push('(p.name LIKE ? OR n.name LIKE ?)');
         parameters.push(`%${search}%`, `%${search}%`);
@@ -259,6 +290,7 @@ export function createAdminRepository(database) {
       const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
       const [items] = await database.execute(
         `SELECT p.id, p.name, p.slug, p.price, p.currency, p.stock_quantity, p.status,
+                p.is_admin_suspended, p.admin_suspended_at,
                 p.created_at, n.name AS nursery_name, c.name AS category_name
          FROM plants p
          INNER JOIN nurseries n ON n.id = p.nursery_id
@@ -403,7 +435,8 @@ export function createAdminRepository(database) {
         `SELECT
            (SELECT COUNT(*) FROM users WHERE role = 'customer' AND status = 'active') AS customers,
            (SELECT COUNT(*) FROM nurseries WHERE approval_status = 'approved') AS approved_nurseries,
-           (SELECT COUNT(*) FROM plants WHERE status = 'active') AS active_products,
+           (SELECT COUNT(*) FROM plants
+              WHERE status = 'active' AND is_admin_suspended = FALSE) AS active_products,
            (SELECT COUNT(*) FROM orders) AS orders,
            (SELECT COALESCE(SUM(ROUND(oi.unit_price_snapshot * oi.quantity * ?, 2)), 0)
               FROM order_items oi

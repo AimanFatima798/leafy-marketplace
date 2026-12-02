@@ -82,6 +82,32 @@ describe('marketplace services', () => {
     expect(repository.updateUserStatus).not.toHaveBeenCalled();
   });
 
+  it('prevents a nursery owner from changing an Admin-suspended listing status', async () => {
+    const repository = {
+      getOwnedPlant: vi.fn().mockResolvedValue({
+        id: 9,
+        status: 'active',
+        is_admin_suspended: 1,
+        images: [],
+      }),
+      updatePlant: vi.fn().mockResolvedValue({ adminSuspended: true }),
+    };
+
+    await expect(
+      createNurseryService(repository).updatePlant('3', '9', { status: 'inactive' }),
+    ).rejects.toMatchObject({ code: 'PLANT_ADMIN_SUSPENDED', status: 409 });
+  });
+
+  it('rejects invalid Admin moderation state transitions', async () => {
+    const repository = {
+      moderatePlant: vi.fn().mockResolvedValue({ invalidState: true, currentStatus: 'archived' }),
+    };
+
+    await expect(
+      createAdminService(repository).moderatePlant({ plantId: '9', status: 'suspended' }),
+    ).rejects.toMatchObject({ code: 'INVALID_PLANT_MODERATION', status: 409 });
+  });
+
   it('returns only the 30 percent platform earnings with a nursery breakdown', async () => {
     const repository = {
       reports: vi.fn().mockResolvedValue({

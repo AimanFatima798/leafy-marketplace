@@ -40,9 +40,11 @@ export function createOperationsRepository(database) {
     async nurseryReport(nurseryId, periodDays) {
       const [summaryRows] = await database.execute(
         `SELECT
-           (SELECT COUNT(*) FROM plants WHERE nursery_id = ? AND status = 'active') AS active_listings,
            (SELECT COUNT(*) FROM plants
-             WHERE nursery_id = ? AND status = 'active' AND stock_quantity <= low_stock_threshold) AS low_stock,
+             WHERE nursery_id = ? AND status = 'active' AND is_admin_suspended = FALSE) AS active_listings,
+           (SELECT COUNT(*) FROM plants
+             WHERE nursery_id = ? AND status = 'active' AND is_admin_suspended = FALSE
+               AND stock_quantity <= low_stock_threshold) AS low_stock,
            (SELECT COUNT(*) FROM order_items oi
              INNER JOIN orders o ON o.id = oi.order_id
              WHERE oi.nursery_id = ?

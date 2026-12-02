@@ -196,7 +196,7 @@ export function createAdminRouter({ service }) {
     asyncHandler(async (request, response) => {
       const filters = z
         .object({
-          status: z.enum(['draft', 'active', 'archived', 'suspended']).optional(),
+          status: z.enum(['active', 'suspended']).optional(),
           search: z.string().trim().min(1).max(100).optional(),
         })
         .parse(request.query);

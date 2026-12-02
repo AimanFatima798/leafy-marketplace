@@ -7,6 +7,7 @@ import { calculateLineTotal, decimalToMinorUnits, minorUnitsToDecimal } from '..
 import { allowedOrderItemTransitions, deriveOrderStatus } from '../lib/order-status.js';
 import { paginationMeta } from '../lib/pagination.js';
 import { hashToken } from '../lib/security.js';
+import { isProductPurchasable } from '../lib/product-status.js';
 
 const DELIVERY_AMOUNT = '250.00';
 
@@ -42,7 +43,7 @@ function cartResponse(items, holidays = []) {
       delivery_min_days: Number(item.delivery_min_days),
       delivery_max_days: Number(item.delivery_max_days),
       available:
-        item.status === 'active' &&
+        isProductPurchasable(item) &&
         item.nursery_status === 'approved' &&
         Number(item.stock_quantity) >= Number(item.quantity),
     };

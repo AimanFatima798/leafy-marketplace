@@ -5,6 +5,7 @@ import {
 } from '../lib/delivery-estimate.js';
 import { assertOrderItemTransition } from '../lib/order-status.js';
 import { createOpaqueToken } from '../lib/security.js';
+import { isAdminSuspended } from '../lib/product-status.js';
 
 function orderNumber() {
   const date = new Date().toISOString().slice(0, 10).replaceAll('-', '');
@@ -14,6 +15,7 @@ function orderNumber() {
 const cartSelect = `
   SELECT ci.id, ci.quantity, p.id AS plant_id, p.slug, p.name, p.price, p.currency,
          p.stock_quantity, p.delivery_min_days, p.delivery_max_days, p.status,
+         p.is_admin_suspended,
          n.id AS nursery_id, n.name AS nursery_name,
          n.approval_status AS nursery_status,
          (SELECT pi.image_url FROM plant_images pi WHERE pi.plant_id = p.id ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url
@@ -34,7 +36,7 @@ async function loadRequestedItems(connection, requestedItems, { lock = false } =
   const plantIds = requestedItems.map((item) => item.plantId);
   const [plants] = await connection.execute(
     `SELECT p.id AS plant_id, p.slug, p.name, p.price, p.currency, p.stock_quantity,
-            p.delivery_min_days, p.delivery_max_days, p.status,
+            p.delivery_min_days, p.delivery_max_days, p.status, p.is_admin_suspended,
             n.id AS nursery_id, n.name AS nursery_name,
             n.approval_status AS nursery_status,
             (SELECT pi.image_url FROM plant_images pi WHERE pi.plant_id = p.id ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url
@@ -58,7 +60,12 @@ async function createOrderFromItems(
 ) {
   let subtotalMinorUnits = 0n;
   for (const item of items) {
-    if (!item.plant_id || item.status !== 'active' || item.nursery_status !== 'approved') {
+    if (
+      !item.plant_id ||
+      item.status !== 'active' ||
+      isAdminSuspended(item) ||
+      item.nursery_status !== 'approved'
+    ) {
       return { error: 'unavailable', plantName: item.name ?? 'A selected plant' };
     }
     if (Number(item.quantity) > Number(item.stock_quantity)) {
@@ -121,7 +128,8 @@ async function createOrderFromItems(
     const [stockResult] = await connection.execute(
       `UPDATE plants
        SET stock_quantity = stock_quantity - ?
-       WHERE id = ? AND stock_quantity >= ?`,
+       WHERE id = ? AND status = 'active' AND is_admin_suspended = FALSE
+         AND stock_quantity >= ?`,
       [item.quantity, item.plant_id, item.quantity],
     );
     if (stockResult.affectedRows !== 1) {
@@ -177,7 +185,8 @@ export function createCommerceRepository(database) {
                 p.stock_quantity, p.delivery_min_days, p.delivery_max_days, n.name AS nursery_name,
                 (SELECT pi.image_url FROM plant_images pi WHERE pi.plant_id = p.id ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url
          FROM wishlist_items w
-         INNER JOIN plants p ON p.id = w.plant_id AND p.status = 'active'
+         INNER JOIN plants p ON p.id = w.plant_id
+           AND p.status = 'active' AND p.is_admin_suspended = FALSE
          INNER JOIN nurseries n ON n.id = p.nursery_id AND n.approval_status = 'approved'
          WHERE w.user_id = ?
          ORDER BY w.created_at DESC`,
@@ -190,7 +199,8 @@ export function createCommerceRepository(database) {
       const [plants] = await database.execute(
         `SELECT p.id FROM plants p
          INNER JOIN nurseries n ON n.id = p.nursery_id
-         WHERE p.id = ? AND p.status = 'active' AND n.approval_status = 'approved'
+         WHERE p.id = ? AND p.status = 'active' AND p.is_admin_suspended = FALSE
+           AND n.approval_status = 'approved'
          LIMIT 1`,
         [plantId],
       );
@@ -224,7 +234,8 @@ export function createCommerceRepository(database) {
           `SELECT p.id, p.stock_quantity
            FROM plants p
            INNER JOIN nurseries n ON n.id = p.nursery_id
-           WHERE p.id = ? AND p.status = 'active' AND n.approval_status = 'approved'
+           WHERE p.id = ? AND p.status = 'active' AND p.is_admin_suspended = FALSE
+             AND n.approval_status = 'approved'
            LIMIT 1
            FOR UPDATE`,
           [plantId],
@@ -280,10 +291,12 @@ export function createCommerceRepository(database) {
       try {
         await connection.beginTransaction();
         const [rows] = await connection.execute(
-          `SELECT ci.id, p.stock_quantity
+          `SELECT ci.id, p.stock_quantity, p.status, p.is_admin_suspended,
+                  n.approval_status AS nursery_status
            FROM cart_items ci
            INNER JOIN carts c ON c.id = ci.cart_id
            INNER JOIN plants p ON p.id = ci.plant_id
+           INNER JOIN nurseries n ON n.id = p.nursery_id
            WHERE ci.id = ? AND c.user_id = ?
            LIMIT 1
            FOR UPDATE`,
@@ -291,6 +304,14 @@ export function createCommerceRepository(database) {
         );
         const item = rows[0];
         if (!item) {
+          await connection.rollback();
+          return { error: 'not_found' };
+        }
+        if (
+          item.status !== 'active' ||
+          isAdminSuspended(item) ||
+          item.nursery_status !== 'approved'
+        ) {
           await connection.rollback();
           return { error: 'not_found' };
         }
@@ -542,7 +563,10 @@ export function createCommerceRepository(database) {
           plants
             .filter(
               (plant) =>
-                plant.plant_id && plant.status === 'active' && plant.nursery_status === 'approved',
+                plant.plant_id &&
+                plant.status === 'active' &&
+                !isAdminSuspended(plant) &&
+                plant.nursery_status === 'approved',
             )
             .map((plant) => [String(plant.plant_id), plant]),
         );

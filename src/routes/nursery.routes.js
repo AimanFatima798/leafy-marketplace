@@ -28,19 +28,16 @@ const plantFields = {
   name: z.string().trim().min(2).max(160),
   price: z.coerce.number().min(0).max(100000000),
   stockQuantity: z.coerce.number().int().min(0).max(1000000),
-  lowStockThreshold: z.coerce.number().int().min(0).max(1000000).default(5),
-  deliveryMinDays: z.coerce.number().int().min(1).max(60).default(3),
-  deliveryMaxDays: z.coerce.number().int().min(1).max(60).default(5),
+  lowStockThreshold: z.coerce.number().int().min(0).max(1000000),
+  deliveryMinDays: z.coerce.number().int().min(1).max(60),
+  deliveryMaxDays: z.coerce.number().int().min(1).max(60),
   description: z.string().trim().min(20).max(10000),
   plantType: z.enum(['indoor', 'outdoor', 'both']),
   lightLevel: z.enum(['low', 'medium', 'bright_indirect', 'direct']),
   soilInfo: z.string().trim().min(5).max(1000),
   careInfo: z.string().trim().min(10).max(2000),
-  status: z.enum(['draft', 'active', 'archived']).default('draft'),
-  images: z
-    .array(z.union([uploadedImageSchema, retainedImageSchema]))
-    .max(5)
-    .default([]),
+  status: z.enum(['draft', 'active', 'inactive', 'archived']),
+  images: z.array(z.union([uploadedImageSchema, retainedImageSchema])).max(5),
 };
 function validateDeliveryDays(value, context) {
   const hasMinimum = value.deliveryMinDays !== undefined;
@@ -65,6 +62,10 @@ const createPlantSchema = z
     ...plantFields,
     images: z.array(uploadedImageSchema).max(5).default([]),
     currency: z.literal('PKR').default('PKR'),
+    lowStockThreshold: plantFields.lowStockThreshold.default(5),
+    deliveryMinDays: plantFields.deliveryMinDays.default(3),
+    deliveryMaxDays: plantFields.deliveryMaxDays.default(5),
+    status: plantFields.status.default('draft'),
   })
   .superRefine(validateDeliveryDays);
 const updatePlantSchema = z
