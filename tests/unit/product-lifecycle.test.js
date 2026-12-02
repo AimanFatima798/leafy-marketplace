@@ -88,15 +88,30 @@ describe('product lifecycle', () => {
   });
 
   it('migrates legacy suspension safely without deleting product or order records', async () => {
-    const migration = await fs.readFile(
-      new URL('../../database/migrations/009_product_lifecycle.sql', import.meta.url),
-      'utf8',
-    );
+    const [additiveMigration, cleanupMigration] = await Promise.all([
+      fs.readFile(
+        new URL('../../database/migrations/009_product_lifecycle.sql', import.meta.url),
+        'utf8',
+      ),
+      fs.readFile(
+        new URL(
+          '../../database/migrations/010_normalize_legacy_product_suspensions.sql',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    ]);
 
-    expect(migration).toContain('is_admin_suspended');
-    expect(migration).not.toContain('MODIFY COLUMN status');
-    expect(migration).toContain("WHERE status = 'suspended'");
-    expect(migration).not.toMatch(/^\s*(DROP|TRUNCATE|DELETE)\b/im);
+    expect(additiveMigration).toContain('is_admin_suspended');
+    expect(additiveMigration).not.toContain('MODIFY COLUMN status');
+    expect(additiveMigration).toContain("WHERE status = 'suspended'");
+    expect(cleanupMigration).toContain(
+      "MODIFY COLUMN status ENUM('draft', 'active', 'inactive', 'archived')",
+    );
+    expect(cleanupMigration).toContain('AND is_admin_suspended = TRUE');
+    expect(`${additiveMigration}\n${cleanupMigration}`).not.toMatch(
+      /^\s*(DROP|TRUNCATE|DELETE)\b/im,
+    );
   });
 
   it('keeps inventory unsigned and uses an atomic checkout stock guard', async () => {
