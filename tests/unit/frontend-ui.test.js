@@ -114,7 +114,7 @@ describe('frontend output encoding', () => {
     );
     expect(pages).toContain('!allowedStatuses.has(value)');
     expect(pages).not.toContain('type="submit">Update</button>');
-    expect(app).toContain('fulfilmentSelect.form.requestSubmit()');
+    expect(app).toContain('autoStatusSelect.form.requestSubmit()');
     expect(app).toContain('select.value = select.dataset.currentStatus');
   });
 
@@ -506,6 +506,11 @@ describe('frontend output encoding', () => {
     expect(nurseryPages).toContain("option('archived', 'Archived'");
     expect(nurseryPages).toContain('Suspended by Admin');
     expect(nurseryPages).toContain('Out of Stock is applied automatically');
+    expect(nurseryPages).toContain("['out_of_stock', 'Out of Stock']");
+    expect(nurseryPages).toContain('data-form="plant-lifecycle"');
+    expect(nurseryPages).toContain('data-auto-status');
+    expect(nurseryPages).toContain('Admin control');
+    expect(nurseryPages).toContain('plantStatusFilters(status)');
   });
 
   it('shows only the 30 percent platform earnings in admin revenue views', async () => {

@@ -99,8 +99,8 @@ export function createNurseryService(repository, { imageStorage, logger } = {}) 
       }
       return this.profile(nurseryId);
     },
-    async listPlants(nurseryId, pagination) {
-      const result = await repository.listPlants(nurseryId, pagination);
+    async listPlants(nurseryId, pagination, filters = {}) {
+      const result = await repository.listPlants(nurseryId, pagination, filters);
       return {
         items: result.items.map(serializePlant),
         meta: paginationMeta({ ...pagination, total: result.total }),

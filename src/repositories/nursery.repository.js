@@ -61,7 +61,24 @@ export function createNurseryRepository(database) {
       return result.affectedRows > 0;
     },
 
-    async listPlants(nurseryId, pagination) {
+    async listPlants(nurseryId, pagination, { status } = {}) {
+      const conditions = ['p.nursery_id = ?'];
+      const parameters = [nurseryId];
+      if (status === 'suspended') {
+        conditions.push('p.is_admin_suspended = TRUE');
+      } else if (status === 'out_of_stock') {
+        conditions.push(
+          "p.status = 'active' AND p.is_admin_suspended = FALSE AND p.stock_quantity = 0",
+        );
+      } else if (status === 'active') {
+        conditions.push(
+          "p.status = 'active' AND p.is_admin_suspended = FALSE AND p.stock_quantity > 0",
+        );
+      } else if (status) {
+        conditions.push('p.status = ? AND p.is_admin_suspended = FALSE');
+        parameters.push(status);
+      }
+      const where = `WHERE ${conditions.join(' AND ')}`;
       const [rows] = await database.execute(
         `SELECT p.id, p.slug, p.name, p.price, p.currency, p.stock_quantity,
                 p.low_stock_threshold, p.delivery_min_days, p.delivery_max_days,
@@ -72,14 +89,14 @@ export function createNurseryRepository(database) {
                 (SELECT pi.image_url FROM plant_images pi WHERE pi.plant_id = p.id ORDER BY pi.sort_order, pi.id LIMIT 1) AS image_url
          FROM plants p
          INNER JOIN categories c ON c.id = p.category_id
-         WHERE p.nursery_id = ?
+         ${where}
          ORDER BY p.created_at DESC, p.id DESC
          LIMIT ? OFFSET ?`,
-        [nurseryId, pagination.pageSize, pagination.offset],
+        [...parameters, pagination.pageSize, pagination.offset],
       );
       const [countRows] = await database.execute(
-        'SELECT COUNT(*) AS total FROM plants WHERE nursery_id = ?',
-        [nurseryId],
+        `SELECT COUNT(*) AS total FROM plants p ${where}`,
+        parameters,
       );
       return { items: rows, total: Number(countRows[0].total) };
     },

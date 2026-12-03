@@ -256,7 +256,7 @@ const routes = [
   [/^\/customer\/profile$/, () => profilePage()],
   [/^\/nursery$/, () => nurseryOverviewPage()],
   [/^\/nursery\/profile$/, () => nurseryProfilePage()],
-  [/^\/nursery\/plants$/, () => nurseryPlantsPage()],
+  [/^\/nursery\/plants$/, (url) => nurseryPlantsPage(url)],
   [/^\/nursery\/plants\/new$/, () => newPlantPage()],
   [/^\/nursery\/plants\/([1-9][0-9]*)\/edit$/, (_url, match) => editPlantPage(match[1])],
   [/^\/nursery\/orders$/, (url) => nurseryOrdersPage(url)],
@@ -560,7 +560,7 @@ function setSubmitting(form, submitting) {
   form.querySelectorAll('button[type="submit"], button:not([type])').forEach((button) => {
     button.disabled = submitting || loginLocked;
   });
-  if (form.dataset.form === 'fulfilment') {
+  if (['fulfilment', 'plant-lifecycle'].includes(form.dataset.form)) {
     const select = form.querySelector('select[name="status"]');
     if (select) select.disabled = submitting;
     form.toggleAttribute('aria-busy', submitting);
@@ -812,6 +812,13 @@ async function handleForm(event) {
         toast(plantId ? 'Plant listing updated.' : 'Plant listing saved.');
         return navigate('/nursery/plants', true);
       }
+      case 'plant-lifecycle':
+        await api(`/nursery/plants/${form.dataset.plantId}`, {
+          method: 'PATCH',
+          body: { status: values.status },
+        });
+        toast('Plant status updated.');
+        return render();
       case 'nursery-profile':
         await api('/nursery/profile', {
           method: 'PATCH',
@@ -854,7 +861,7 @@ async function handleForm(event) {
         break;
     }
   } catch (error) {
-    if (form.dataset.form === 'fulfilment') {
+    if (['fulfilment', 'plant-lifecycle'].includes(form.dataset.form)) {
       const select = form.querySelector('select[name="status"]');
       if (select?.dataset.currentStatus) select.value = select.dataset.currentStatus;
     }
@@ -1191,12 +1198,10 @@ document.addEventListener('change', (event) => {
     syncProductQuantity(event.target);
     return;
   }
-  const fulfilmentSelect = event.target.closest(
-    'form[data-form="fulfilment"] select[name="status"]',
-  );
-  if (fulfilmentSelect) {
-    if (fulfilmentSelect.value !== fulfilmentSelect.dataset.currentStatus) {
-      fulfilmentSelect.form.requestSubmit();
+  const autoStatusSelect = event.target.closest('form[data-auto-status] select[name="status"]');
+  if (autoStatusSelect) {
+    if (autoStatusSelect.value !== autoStatusSelect.dataset.currentStatus) {
+      autoStatusSelect.form.requestSubmit();
     }
     return;
   }

@@ -328,6 +328,34 @@ describe('catalogue, nursery and admin route boundaries', () => {
     expect(suspended.status).toBe(422);
   });
 
+  it('validates and passes nursery lifecycle filters to the service', async () => {
+    const identity = {
+      id: 7,
+      name: 'Owner',
+      email: 'owner@example.com',
+      role: 'nursery_owner',
+      status: 'active',
+      nursery_id: 3,
+      nursery_status: 'approved',
+    };
+    const { app, nurseryService } = createContext(identity);
+    const agent = request.agent(app);
+    await signIn(agent);
+
+    const filtered = await agent.get(
+      '/api/v1/nursery/plants?status=out_of_stock&page=2&pageSize=10',
+    );
+    const invalid = await agent.get('/api/v1/nursery/plants?status=deleted');
+
+    expect(filtered.status).toBe(200);
+    expect(nurseryService.listPlants).toHaveBeenCalledWith(
+      '3',
+      { page: 2, pageSize: 10, offset: 10 },
+      { status: 'out_of_stock' },
+    );
+    expect(invalid.status).toBe(422);
+  });
+
   it('accepts only Active and Suspended Admin plant filters', async () => {
     const identity = {
       id: 1,

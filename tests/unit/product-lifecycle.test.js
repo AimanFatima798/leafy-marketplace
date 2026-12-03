@@ -8,6 +8,7 @@ import {
 } from '../../src/lib/product-status.js';
 import { createAdminRepository } from '../../src/repositories/admin.repository.js';
 import { createCatalogueRepository } from '../../src/repositories/catalogue.repository.js';
+import { createNurseryRepository } from '../../src/repositories/nursery.repository.js';
 
 describe('product lifecycle', () => {
   it('derives Out of Stock without overwriting the owner publication status', () => {
@@ -70,6 +71,25 @@ describe('product lifecycle', () => {
     expect(execute.mock.calls[0][0]).toContain('p.is_admin_suspended = TRUE');
     expect(execute.mock.calls[0][0]).not.toContain("p.status = 'draft'");
     expect(execute.mock.calls[0][0]).not.toContain("p.status = 'archived'");
+  });
+
+  it('filters the nursery inventory by derived Out of Stock status', async () => {
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce([[]])
+      .mockResolvedValueOnce([[{ total: 0 }]]);
+
+    await createNurseryRepository({ execute }).listPlants(
+      '3',
+      { pageSize: 30, offset: 0 },
+      { status: 'out_of_stock' },
+    );
+
+    expect(execute.mock.calls[0][0]).toContain("p.status = 'active'");
+    expect(execute.mock.calls[0][0]).toContain('p.is_admin_suspended = FALSE');
+    expect(execute.mock.calls[0][0]).toContain('p.stock_quantity = 0');
+    expect(execute.mock.calls[0][1]).toEqual(['3', 30, 0]);
+    expect(execute.mock.calls[1][1]).toEqual(['3']);
   });
 
   it('hides suspended products from all public catalogue queries but keeps zero stock visible', async () => {

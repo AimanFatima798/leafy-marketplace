@@ -111,7 +111,14 @@ export function createNurseryRouter({ service, commerceService, operationsServic
     '/plants',
     asyncHandler(async (request, response) => {
       const pagination = parsePagination(request.query);
-      const result = await service.listPlants(request.identity.nursery.id, pagination);
+      const filters = z
+        .object({
+          status: z
+            .enum(['draft', 'active', 'inactive', 'out_of_stock', 'archived', 'suspended'])
+            .optional(),
+        })
+        .parse(request.query);
+      const result = await service.listPlants(request.identity.nursery.id, pagination, filters);
       sendSuccess(response, result.items, 200, result.meta);
     }),
   );
