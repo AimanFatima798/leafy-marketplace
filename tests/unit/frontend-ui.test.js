@@ -506,7 +506,7 @@ describe('frontend output encoding', () => {
     expect(nurseryPages).toContain("option('archived', 'Archived'");
     expect(nurseryPages).toContain('Suspended by Admin');
     expect(nurseryPages).toContain('Out of Stock is applied automatically');
-    expect(nurseryPages).toContain("['out_of_stock', 'Out of Stock']");
+    expect(nurseryPages).toContain("value: 'out_of_stock'");
     expect(nurseryPages).toContain('data-form="plant-lifecycle"');
     expect(nurseryPages).toContain('data-auto-status');
     expect(nurseryPages).toContain('Admin control');

@@ -71,17 +71,58 @@ export async function nurseryProfilePage() {
 }
 
 const nurseryPlantStatusFilters = [
-  ['', 'All'],
-  ['draft', 'Draft'],
-  ['active', 'Active'],
-  ['inactive', 'Inactive'],
-  ['out_of_stock', 'Out of Stock'],
-  ['archived', 'Archived'],
-  ['suspended', 'Suspended'],
+  {
+    value: '',
+    label: 'All',
+    canAdd: true,
+    emptyMessage: 'Create a complete listing with care guidance and a clear image.',
+  },
+  {
+    value: 'draft',
+    label: 'Draft',
+    canAdd: true,
+    emptyMessage: 'New draft listings will appear here.',
+  },
+  {
+    value: 'active',
+    label: 'Active',
+    canAdd: true,
+    emptyMessage: 'Published plants with available stock will appear here.',
+  },
+  {
+    value: 'inactive',
+    label: 'Inactive',
+    canAdd: false,
+    emptyMessage: 'Products you temporarily deactivate will appear here.',
+  },
+  {
+    value: 'out_of_stock',
+    label: 'Out of Stock',
+    canAdd: false,
+    emptyMessage: 'Active products with zero stock will appear here automatically.',
+  },
+  {
+    value: 'archived',
+    label: 'Archived',
+    canAdd: false,
+    emptyMessage: 'Products you archive will remain available here for restoration.',
+  },
+  {
+    value: 'suspended',
+    label: 'Suspended',
+    canAdd: false,
+    emptyMessage: 'Products restricted by an administrator will appear here.',
+  },
 ];
 
 function plantStatusFilters(activeStatus) {
-  return `<nav class="order-filter-nav plant-status-filters" aria-label="Plant status filters">${nurseryPlantStatusFilters.map(([status, label]) => `<a href="/nursery/plants${status ? `?status=${status}` : ''}" data-link ${status === activeStatus ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
+  return `<nav class="order-filter-nav plant-status-filters" aria-label="Plant status filters">${nurseryPlantStatusFilters.map(({ value, label }) => `<a href="/nursery/plants${value ? `?status=${value}` : ''}" data-link ${value === activeStatus ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
+}
+
+function addPlantButton(tab) {
+  if (!tab.canAdd) return '';
+  const statusQuery = tab.value ? `?status=${tab.value}` : '';
+  return `<a class="btn btn-primary" href="/nursery/plants/new${statusQuery}" data-link>Add plant</a>`;
 }
 
 function plantLifecycleControl(plant) {
@@ -94,9 +135,10 @@ function plantLifecycleControl(plant) {
 
 export async function nurseryPlantsPage(url = new URL(window.location.href)) {
   const requestedStatus = url.searchParams.get('status') || '';
-  const status = nurseryPlantStatusFilters.some(([value]) => value === requestedStatus)
-    ? requestedStatus
-    : '';
+  const tab =
+    nurseryPlantStatusFilters.find(({ value }) => value === requestedStatus) ??
+    nurseryPlantStatusFilters[0];
+  const status = tab.value;
   const { data, meta } = await api(
     `/nursery/plants?pageSize=30${status ? `&status=${status}` : ''}`,
   );
@@ -105,7 +147,7 @@ export async function nurseryPlantsPage(url = new URL(window.location.href)) {
     html: layout(
       'Plants & stock',
       '/nursery/plants',
-      `<div class="card-heading"><p>${meta.total} ${status ? `${nurseryPlantStatusFilters.find(([value]) => value === status)?.[1]} ` : ''}listing${meta.total === 1 ? '' : 's'}</p><a class="btn btn-primary" href="/nursery/plants/new" data-link>Add plant</a></div>${plantStatusFilters(status)}${data.length ? `<section class="dashboard-card responsive-table"><table><thead><tr><th>Plant</th><th>Price</th><th>Stock</th><th>Status</th><th>Change status</th><th>Updated</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${data.map((plant) => `<tr><td><div class="row-with-image"><img src="${safeImageUrl(plant.image_url)}" alt="" width="52" height="52"><strong>${escapeHtml(plant.name)}</strong></div></td><td>${formatMoney(plant.price, plant.currency)}</td><td>${plant.stock_quantity}${plant.stock_quantity <= plant.low_stock_threshold ? '<small class="text-warning"> Low</small>' : ''}</td><td>${statusChip(plant.status)}</td><td>${plantLifecycleControl(plant)}</td><td>${formatDate(plant.updated_at)}</td><td><a class="btn btn-sm btn-outline-dark" href="/nursery/plants/${plant.id}/edit" data-link>Edit</a></td></tr>`).join('')}</tbody></table></section>` : emptyView(`No ${status ? `${nurseryPlantStatusFilters.find(([value]) => value === status)?.[1].toLowerCase()} ` : ''}plant listings`, status ? 'Choose another status or add a new plant.' : 'Create a complete listing with care guidance and a clear image.', '<a class="btn btn-primary" href="/nursery/plants/new" data-link>Add plant</a>')}`,
+      `<div class="card-heading"><p>${meta.total} ${status ? `${tab.label} ` : ''}listing${meta.total === 1 ? '' : 's'}</p>${addPlantButton(tab)}</div>${plantStatusFilters(status)}${data.length ? `<section class="dashboard-card responsive-table"><table><thead><tr><th>Plant</th><th>Price</th><th>Stock</th><th>Status</th><th>Change status</th><th>Updated</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${data.map((plant) => `<tr><td><div class="row-with-image"><img src="${safeImageUrl(plant.image_url)}" alt="" width="52" height="52"><strong>${escapeHtml(plant.name)}</strong></div></td><td>${formatMoney(plant.price, plant.currency)}</td><td>${plant.stock_quantity}${plant.stock_quantity <= plant.low_stock_threshold ? '<small class="text-warning"> Low</small>' : ''}</td><td>${statusChip(plant.status)}</td><td>${plantLifecycleControl(plant)}</td><td>${formatDate(plant.updated_at)}</td><td><a class="btn btn-sm btn-outline-dark" href="/nursery/plants/${plant.id}/edit" data-link>${status === 'out_of_stock' ? 'Restock' : 'Edit'}</a></td></tr>`).join('')}</tbody></table></section>` : emptyView(`No ${status ? `${tab.label.toLowerCase()} ` : ''}plant listings`, tab.emptyMessage, addPlantButton(tab))}`,
     ),
   };
 }
@@ -130,10 +172,10 @@ function imageUploadSection(configuration) {
   </section>`;
 }
 
-function plantForm({ categories, configuration, plant }) {
+function plantForm({ categories, configuration, plant, initialStatus = 'draft' }) {
   const editing = Boolean(plant);
   const value = (key, fallback = '') => escapeHtml(plant?.[key] ?? fallback);
-  const currentStatus = plant?.publication_status ?? 'draft';
+  const currentStatus = plant?.publication_status ?? initialStatus;
   const suspended = Boolean(plant?.is_admin_suspended);
   return `<form class="dashboard-card surface-form wide-form" data-form="plant" data-plant-image-form data-plant-id="${plant?.id ?? ''}" data-upload-configured="${configuration.configured}" data-upload-prefix="${configuration.uploadPrefix ?? ''}" data-existing-images="${escapeHtml(JSON.stringify(plant?.images ?? []))}">
     <div class="form-grid">
@@ -157,14 +199,20 @@ function plantForm({ categories, configuration, plant }) {
   </form>`;
 }
 
-export async function newPlantPage() {
+export async function newPlantPage(url = new URL(window.location.href)) {
+  const requestedStatus = url.searchParams.get('status');
+  const initialStatus = ['draft', 'active'].includes(requestedStatus) ? requestedStatus : 'draft';
   const [{ data: categories }, { data: configuration }] = await Promise.all([
     api('/plants/categories'),
     api('/nursery/plant-images/configuration'),
   ]);
   return {
     title: 'Add plant',
-    html: layout('Add a plant', '/nursery/plants', plantForm({ categories, configuration })),
+    html: layout(
+      'Add a plant',
+      '/nursery/plants',
+      plantForm({ categories, configuration, initialStatus }),
+    ),
   };
 }
 
