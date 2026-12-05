@@ -68,6 +68,7 @@ import {
 
 const main = document.querySelector('#main-content');
 const accountActions = document.querySelector('#account-actions');
+const mobileAccountAction = document.querySelector('#mobile-account-action');
 const cartDrawer = document.querySelector('#cart-drawer');
 const cartDrawerContent = document.querySelector('[data-cart-drawer-content]');
 document.querySelector('#current-year').textContent = new Date().getFullYear();
@@ -281,10 +282,14 @@ function dashboardFor(user = state.user) {
 }
 
 function updateNavigation() {
+  const accountIcon = `<svg class="nav-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z" /></svg>`;
   if (state.user) {
-    accountActions.innerHTML = `<a class="nav-icon-button" href="${dashboardFor()}" data-link aria-label="Open account"><span class="nav-icon" aria-hidden="true">&#9679;</span><span class="nav-action-label">${escapeHtml(state.user.name)}</span></a><button class="nav-signout" type="button" data-action="logout">Sign out</button>`;
+    const dashboard = dashboardFor();
+    accountActions.innerHTML = `<a class="nav-icon-button" href="${dashboard}" data-link aria-label="Open account dashboard">${accountIcon}<span class="nav-action-label">${escapeHtml(state.user.name)}</span></a><button class="nav-signout" type="button" data-action="logout">Sign out</button>`;
+    mobileAccountAction.innerHTML = `<a class="mobile-nav-action" href="${dashboard}" data-link aria-label="Open account dashboard">${accountIcon}</a>`;
   } else {
-    accountActions.innerHTML = `<a class="nav-icon-button" href="/login" data-link><span class="nav-icon" aria-hidden="true">&#9679;</span><span class="nav-action-label">Login</span></a>`;
+    accountActions.innerHTML = `<a class="nav-icon-button" href="/login" data-link aria-label="Login">${accountIcon}<span class="nav-action-label">Login</span></a>`;
+    mobileAccountAction.innerHTML = `<a class="mobile-nav-action" href="/login" data-link aria-label="Login">${accountIcon}</a>`;
   }
 }
 
@@ -303,10 +308,10 @@ async function mergeGuestShopping() {
 }
 
 function setCount(selector, count) {
-  const badge = document.querySelector(selector);
-  if (!badge) return;
-  badge.textContent = count > 99 ? '99+' : String(count);
-  badge.hidden = count < 1;
+  document.querySelectorAll(selector).forEach((badge) => {
+    badge.textContent = count > 99 ? '99+' : String(count);
+    badge.hidden = count < 1;
+  });
 }
 
 function syncWishlistButtons({ animatePlantId } = {}) {
@@ -373,9 +378,9 @@ function setCartDrawer(open) {
   cartDrawer?.classList.toggle('open', shouldOpen);
   cartDrawer?.setAttribute('aria-hidden', String(!shouldOpen));
   document.body.classList.toggle('cart-drawer-open', shouldOpen);
-  document
-    .querySelector('[data-action="open-cart-drawer"]')
-    ?.setAttribute('aria-expanded', String(shouldOpen));
+  document.querySelectorAll('[data-action="open-cart-drawer"]').forEach((button) => {
+    button.setAttribute('aria-expanded', String(shouldOpen));
+  });
   if (shouldOpen) {
     void refreshCartDrawer();
     cartDrawer?.querySelector('[data-action="close-cart-drawer"]')?.focus();

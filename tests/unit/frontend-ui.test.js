@@ -17,6 +17,36 @@ describe('frontend output encoding', () => {
     expect(index).toContain('<a href="/contact" data-link>Help & contact</a>');
   });
 
+  it('keeps shopping, account, and menu actions visible in the mobile header', async () => {
+    const [index, app, styles] = await Promise.all([
+      fs.readFile(new URL('../../public/index.html', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/css/styles.css', import.meta.url), 'utf8'),
+    ]);
+
+    const mobileActions = index.slice(
+      index.indexOf('<div class="mobile-header-actions"'),
+      index.indexOf('<div class="collapse navbar-collapse"'),
+    );
+    const collapsedNavigation = index.slice(
+      index.indexOf('<div class="collapse navbar-collapse"'),
+      index.indexOf('<div class="storefront-actions desktop-storefront-actions"'),
+    );
+
+    expect(mobileActions).toContain('href="/wishlist"');
+    expect(mobileActions).toContain('data-action="open-cart-drawer"');
+    expect(mobileActions).toContain('id="mobile-account-action"');
+    expect(mobileActions).toContain('class="navbar-toggler mobile-nav-action"');
+    expect(mobileActions.match(/class="nav-svg-icon"/g)).toHaveLength(4);
+    expect(collapsedNavigation).toContain('href="/"');
+    expect(collapsedNavigation).toContain('href="/shop"');
+    expect(collapsedNavigation).toContain('href="/contact"');
+    expect(collapsedNavigation).not.toMatch(/Wishlist|Cart|Login/);
+    expect(app).toContain('mobileAccountAction.innerHTML = `<a class="mobile-nav-action"');
+    expect(app).toContain('document.querySelectorAll(selector).forEach((badge) =>');
+    expect(styles).toMatch(/\.mobile-nav-action\s*{[^}]*width:\s*2\.75rem[^}]*height:\s*2\.75rem/s);
+  });
+
   it('escapes HTML metacharacters from database content', () => {
     expect(escapeHtml('<img src=x onerror=alert(1)>')).toBe('&lt;img src=x onerror=alert(1)&gt;');
   });

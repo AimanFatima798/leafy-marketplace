@@ -306,6 +306,10 @@ a:hover {
   gap: 0.35rem;
 }
 
+.mobile-header-actions {
+  display: none;
+}
+
 .nav-icon-button,
 .nav-signout {
   position: relative;
@@ -331,9 +335,14 @@ a:hover {
   background: rgb(79 121 95 / 10%);
 }
 
-.nav-icon {
-  font-size: 1.35rem;
-  line-height: 1;
+.nav-svg-icon {
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
 }
 
 .nav-count {
@@ -2436,7 +2445,59 @@ dd,
 }
 
 @media (max-width: 991.98px) {
+  .navbar > .container {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .navbar-brand {
+    margin-right: auto;
+  }
+
+  .mobile-header-actions {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: clamp(0.1rem, 1vw, 0.35rem);
+  }
+
+  .mobile-nav-action {
+    position: relative;
+    display: inline-grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    flex: 0 0 2.75rem;
+    padding: 0;
+    place-items: center;
+    color: var(--leafy-green-dark);
+    background: transparent;
+    border: 0;
+    border-radius: 0.65rem;
+    text-decoration: none;
+  }
+
+  .mobile-nav-action:hover,
+  .mobile-nav-action:focus-visible {
+    color: var(--leafy-green-dark);
+    background: rgb(79 121 95 / 10%);
+  }
+
+  .mobile-header-actions .navbar-toggler {
+    box-shadow: none;
+  }
+
+  .mobile-header-actions .nav-count {
+    top: 0.05rem;
+    right: 0.05rem;
+  }
+
+  #mobile-account-action {
+    display: contents;
+  }
+
   .navbar-collapse {
+    flex-basis: 100%;
     max-height: calc(100dvh - 4.75rem);
     overflow-y: auto;
     padding: 1rem 0;
@@ -2451,13 +2512,8 @@ dd,
     width: 100%;
   }
 
-  .storefront-actions {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.5rem;
-    margin-top: 0.75rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--leafy-border);
+  .desktop-storefront-actions {
+    display: none;
   }
 
   .account-actions {
@@ -2494,6 +2550,32 @@ dd,
 
   .auth-panel {
     padding: 2rem;
+  }
+}
+
+@media (max-width: 399.98px) {
+  .navbar {
+    min-height: 4.25rem;
+  }
+
+  .brand {
+    gap: 0.4rem;
+    font-size: 1.15rem;
+  }
+
+  .brand-mark {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .mobile-header-actions {
+    gap: 0;
+  }
+
+  .mobile-nav-action {
+    width: 2.5rem;
+    height: 2.75rem;
+    flex-basis: 2.5rem;
   }
 }
 
