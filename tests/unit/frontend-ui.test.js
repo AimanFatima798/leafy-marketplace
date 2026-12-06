@@ -242,6 +242,22 @@ describe('frontend output encoding', () => {
     expect(app).toContain('setShopFilters(false, { restoreFocus: true });');
   });
 
+  it('uses a responsive botanical banner for the Shop hero', async () => {
+    const [pages, styles] = await Promise.all([
+      fs.readFile(new URL('../../public/js/pages/public.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/css/styles.css', import.meta.url), 'utf8'),
+    ]);
+
+    expect(pages).toContain('<section class="shop-header"><div class="container">');
+    expect(styles).toMatch(
+      /\.shop-header\s*{[^}]*min-height:\s*clamp\(15rem,\s*20vw,\s*17\.5rem\)[^}]*background-image:[\s\S]*url\('\/images\/hero-plants\.webp'\)[^}]*background-size:\s*cover/s,
+    );
+    expect(styles).toMatch(
+      /@media \(max-width: 575\.98px\)[\s\S]*?\.shop-header\s*{[^}]*min-height:\s*clamp\(11\.25rem,\s*52vw,\s*13\.75rem\)/s,
+    );
+    expect(styles).toContain('color: rgb(255 255 255 / 90%);');
+  });
+
   it('includes an idempotent, nursery-scoped twelve-plant sample catalogue seed', async () => {
     const [seed, build] = await Promise.all([
       fs.readFile(new URL('../../scripts/seed-sample-plants.js', import.meta.url), 'utf8'),

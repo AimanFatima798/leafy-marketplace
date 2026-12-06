@@ -920,7 +920,40 @@ main:focus {
 }
 
 .shop-header {
-  background: var(--leafy-beige);
+  display: flex;
+  min-height: clamp(15rem, 20vw, 17.5rem);
+  align-items: center;
+  overflow: hidden;
+  color: var(--leafy-white);
+  background-image:
+    linear-gradient(
+      90deg,
+      rgb(20 45 31 / 86%) 0%,
+      rgb(20 45 31 / 62%) 48%,
+      rgb(20 45 31 / 18%) 100%
+    ),
+    url('/images/hero-plants.webp');
+  background-position: center 54%;
+  background-size: cover;
+}
+
+.shop-header .container {
+  position: relative;
+  z-index: 1;
+}
+
+.shop-header .eyebrow {
+  color: var(--leafy-sage);
+}
+
+.shop-header h1 {
+  color: var(--leafy-white);
+}
+
+.shop-header p:last-child {
+  max-width: 34rem;
+  margin-bottom: 0;
+  color: rgb(255 255 255 / 90%);
 }
 
 .shop-layout {
@@ -2823,6 +2856,23 @@ dd,
   .page-hero {
     padding-top: 3rem;
     padding-bottom: 2.25rem;
+  }
+
+  .shop-header {
+    min-height: clamp(11.25rem, 52vw, 13.75rem);
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+    background-position: 62% center;
+  }
+
+  .shop-header h1 {
+    font-size: clamp(2.35rem, 11vw, 3.25rem);
+  }
+
+  .shop-header p:last-child {
+    max-width: 22rem;
+    font-size: 0.95rem;
+    line-height: 1.45;
   }
 
   .page-hero {
