@@ -387,9 +387,15 @@ describe('frontend output encoding', () => {
       pages.indexOf('export function homePage()'),
       pages.indexOf('export async function shopPage'),
     );
+    const hero = homepage.slice(
+      homepage.indexOf('<section class="home-hero"'),
+      homepage.indexOf('</section>') + '</section>'.length,
+    );
 
     expect(homepage).toContain('class="home-hero"');
     expect(homepage).toContain('class="btn hero-shop-button" href="/shop"');
+    expect(hero).not.toContain('Plants from trusted local nurseries');
+    expect(hero).not.toContain('class="eyebrow"');
     expect(homepage).not.toMatch(/Shop by collection|data-home-categories|class="hero-image"/i);
     expect(homepage.indexOf('home-search-section')).toBeLessThan(homepage.indexOf('home-featured'));
     expect(homepage).toContain('<h2>Featured Plants</h2>');

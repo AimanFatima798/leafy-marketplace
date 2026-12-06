@@ -78,7 +78,6 @@ export function homePage() {
     html: `<section class="home-hero" aria-labelledby="home-hero-title">
       <div class="container home-hero-inner">
         <div class="hero-copy">
-          <p class="eyebrow">Plants from trusted local nurseries</p>
           <h1 id="home-hero-title">Bring home something <em>alive.</em></h1>
           <p>Fresh plants for real spaces, sourced from trusted local growers.</p>
           <a class="btn hero-shop-button" href="/shop" data-link>Shop Now</a>

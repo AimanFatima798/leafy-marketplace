@@ -540,10 +540,6 @@ main:focus {
   max-width: 35rem;
 }
 
-.hero-copy .eyebrow {
-  margin-bottom: 1.15rem;
-}
-
 .hero-copy h1 {
   max-width: 10.5ch;
   margin-bottom: 1.25rem;
@@ -566,10 +562,6 @@ main:focus {
   color: rgb(255 255 255 / 88%);
   font-size: 1.1rem;
   line-height: 1.6;
-}
-
-.home-hero .eyebrow {
-  color: #d8e7d4;
 }
 
 .hero-shop-button {
