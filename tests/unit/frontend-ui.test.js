@@ -306,17 +306,29 @@ describe('frontend output encoding', () => {
     expect(migration).not.toMatch(/card.?number|\bcvv\b/i);
   });
 
-  it('keeps the homepage hero spacious and balanced across breakpoints', async () => {
-    const styles = await fs.readFile(
-      new URL('../../public/css/styles.css', import.meta.url),
-      'utf8',
+  it('renders a compact background-image homepage hero followed by search and featured plants', async () => {
+    const [pages, styles, index] = await Promise.all([
+      fs.readFile(new URL('../../public/js/pages/public.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/css/styles.css', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/index.html', import.meta.url), 'utf8'),
+    ]);
+    const homepage = pages.slice(
+      pages.indexOf('export function homePage()'),
+      pages.indexOf('export async function shopPage'),
     );
 
-    expect(styles).toMatch(/\.hero-grid\s*{[^}]*column-gap:\s*clamp\(/s);
-    expect(styles).toMatch(/\.hero-grid\s*{[^}]*padding-block:\s*clamp\(/s);
-    expect(styles).toMatch(/\.hero-copy h1\s*{[^}]*font-family:\s*var\(--leafy-display-font\)/s);
-    expect(styles).toMatch(/\.hero-image\s*{[^}]*width:\s*min\(100%, 32\.5rem\)/s);
-    expect(styles).not.toMatch(/\.hero-image\s*{[^}]*min-width:\s*50vw/s);
+    expect(homepage).toContain('class="home-hero"');
+    expect(homepage).toContain('class="btn hero-shop-button" href="/shop"');
+    expect(homepage).not.toMatch(/Shop by collection|data-home-categories|class="hero-image"/i);
+    expect(homepage.indexOf('home-search-section')).toBeLessThan(homepage.indexOf('home-featured'));
+    expect(homepage).toContain('<h2>Featured Plants</h2>');
+    expect(styles).toMatch(
+      /\.home-hero\s*{[^}]*linear-gradient[\s\S]*?url\('\/images\/hero-plants\.webp'\)/,
+    );
+    expect(styles).toMatch(
+      /@media \(max-width: 575\.98px\)[\s\S]*?\.home-hero\s*{[^}]*min-height:\s*clamp\(18\.75rem, 88vw, 21\.875rem\)/,
+    );
+    expect(index).toContain('rel="preload" href="/images/hero-plants.webp" as="image"');
   });
 
   it('stacks the homepage hero search controls with mobile-safe spacing', async () => {
@@ -341,7 +353,7 @@ describe('frontend output encoding', () => {
 
     expect(homePages).toContain('export function homePage()');
     expect(homePages).toContain('afterRender()');
-    expect(homePages).toContain('void hydrateHomeCollections()');
+    expect(homePages).toContain('void hydrateHomeFeatured()');
     expect(homePages).toContain('data-home-featured');
     expect(app).toContain('const identityPromise = loadIdentity()');
     expect(app).toContain('page.afterRender?.();');

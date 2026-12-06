@@ -10,7 +10,6 @@ import {
   wishlistButton,
 } from '../ui.js';
 
-const homeCategoryFallback = ['Indoor plants', 'Outdoor plants', 'Low-light plants', 'Easy care'];
 const SHOP_CATEGORIES = ['Easy Care', 'Indoor Plants', 'Low Light', 'Outdoor Plants', 'Seeds'];
 const SHOP_SORT_OPTIONS = [
   ['newest', 'Newest'],
@@ -45,18 +44,6 @@ function activeShopFilterCount(query, priceRange) {
   ].filter(Boolean).length;
 }
 
-function homeCategoryLinks(categories = []) {
-  const source = categories.length ? categories.slice(0, 6) : homeCategoryFallback;
-  return source
-    .map((category) => {
-      if (typeof category === 'string') {
-        return `<a class="category-pill" href="/shop?search=${encodeURIComponent(category)}" data-link><span>${category}</span><small>Explore</small></a>`;
-      }
-      return `<a class="category-pill" href="/shop?category=${escapeHtml(category.slug)}" data-link><span>${escapeHtml(category.name)}</span><small>${category.plant_count} plants</small></a>`;
-    })
-    .join('');
-}
-
 function homePlantPlaceholders() {
   return `<div class="plant-grid" aria-hidden="true">${Array.from(
     { length: 3 },
@@ -65,15 +52,10 @@ function homePlantPlaceholders() {
   ).join('')}</div>`;
 }
 
-async function hydrateHomeCollections() {
+async function hydrateHomeFeatured() {
   try {
-    const [plants, categoryResponse] = await Promise.all([
-      api('/plants?featured=true&pageSize=3'),
-      api('/plants/categories'),
-    ]);
-    const categories = document.querySelector('[data-home-categories]');
+    const plants = await api('/plants?featured=true&pageSize=3');
     const featured = document.querySelector('[data-home-featured]');
-    if (categories) categories.innerHTML = homeCategoryLinks(categoryResponse.data);
     if (featured) {
       featured.innerHTML = plants.data.length
         ? `<div class="plant-grid">${plants.data.map((plant) => plantCard(plant)).join('')}</div>`
@@ -86,38 +68,37 @@ async function hydrateHomeCollections() {
       document.dispatchEvent(new window.CustomEvent('leafy:content-updated'));
     }
   } catch {
-    // Keep the useful default collections when the catalogue is temporarily unavailable.
+    // Keep the lightweight placeholders while the catalogue is temporarily unavailable.
   }
 }
 
 export function homePage() {
   return {
     title: 'Grow Green, Live Better',
-    html: `<section class="hero-section">
-      <div class="container hero-grid">
+    html: `<section class="home-hero" aria-labelledby="home-hero-title">
+      <div class="container home-hero-inner">
         <div class="hero-copy">
           <p class="eyebrow">Plants from trusted local nurseries</p>
-          <h1>Bring home something <em>alive.</em></h1>
-          <p>Discover plants chosen for real homes and outdoor spaces, with honest stock details and practical care guidance.</p>
-          <form class="hero-search" action="/shop" data-navigation-form>
-            <label class="visually-hidden" for="hero-search">Search plants</label>
-            <input id="hero-search" name="search" type="search" placeholder="What are you looking for?" maxlength="100">
-            <button class="btn btn-primary" type="submit">Search plants</button>
-          </form>
-          <div class="hero-trust"><span>Approved nurseries</span><span>Clear stock</span><span>COD available</span></div>
+          <h1 id="home-hero-title">Bring home something <em>alive.</em></h1>
+          <p>Fresh plants for real spaces, sourced from trusted local growers.</p>
+          <a class="btn hero-shop-button" href="/shop" data-link>Shop Now</a>
         </div>
-        <div class="hero-image"><img src="/images/hero-plants.webp" alt="A sunlit collection of monstera, fern, rubber plant and pothos" width="1600" height="914" fetchpriority="high"></div>
       </div>
     </section>
-    <section class="section container">
-      <div class="section-heading"><div><p class="eyebrow">Find your fit</p><h2>Shop by collection</h2></div><a href="/shop" data-link>View all plants</a></div>
-      <div class="category-row" data-home-categories>${homeCategoryLinks()}</div>
+    <section class="home-search-section" aria-label="Search Leafy plants">
+      <div class="container">
+        <form class="hero-search" action="/shop" data-navigation-form>
+          <label class="visually-hidden" for="hero-search">Search plants</label>
+          <input id="hero-search" name="search" type="search" placeholder="Search plants" maxlength="100">
+          <button class="btn btn-primary" type="submit">Search Plants</button>
+        </form>
+      </div>
     </section>
-    <section class="section section-soft"><div class="container">
-      <div class="section-heading"><div><p class="eyebrow">Fresh from our nurseries</p><h2>Plants worth meeting</h2></div><a href="/shop" data-link>Shop the collection</a></div>
+    <section class="home-featured section-soft"><div class="container">
+      <div class="section-heading"><div><p class="eyebrow">Fresh from our nurseries</p><h2>Featured Plants</h2></div><a href="/shop" data-link>View all plants</a></div>
       <div data-home-featured aria-live="polite" aria-busy="true">${homePlantPlaceholders()}</div>
     </div></section>
-    <section class="section container why-grid">
+    <section class="home-why container why-grid">
       <div><p class="eyebrow">Why Leafy</p><h2>Good plants. Clear choices. Local growers.</h2><p>We keep the marketplace simple: useful filters, seller transparency and care notes you can adapt to your space.</p></div>
       <div class="benefit-list">
         <article><span>01</span><div><h3>Shop with context</h3><p>Compare light, space, price and stock before buying.</p></div></article>
@@ -126,7 +107,7 @@ export function homePage() {
       </div>
     </section>`,
     afterRender() {
-      void hydrateHomeCollections();
+      void hydrateHomeFeatured();
     },
   };
 }
