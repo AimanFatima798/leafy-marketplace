@@ -331,6 +331,36 @@ a:hover {
   background: rgb(79 121 95 / 10%);
 }
 
+@media (min-width: 992px) {
+  .desktop-storefront-actions [data-tooltip]::after {
+    position: absolute;
+    z-index: 1100;
+    top: calc(100% + 0.4rem);
+    left: 50%;
+    padding: 0.35rem 0.55rem;
+    color: var(--leafy-white);
+    content: attr(data-tooltip);
+    background: var(--leafy-green-dark);
+    border-radius: 0.4rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.2;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -0.2rem);
+    transition:
+      opacity 140ms ease,
+      transform 140ms ease;
+    white-space: nowrap;
+  }
+
+  .desktop-storefront-actions [data-tooltip]:hover::after,
+  .desktop-storefront-actions [data-tooltip]:focus-visible::after {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
 .nav-svg-icon {
   width: 1.35rem;
   height: 1.35rem;

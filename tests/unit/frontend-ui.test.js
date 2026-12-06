@@ -66,6 +66,31 @@ describe('frontend output encoding', () => {
     expect(styles).toMatch(/\.mobile-nav-action\s*{[^}]*width:\s*2\.75rem[^}]*height:\s*2\.75rem/s);
   });
 
+  it('uses icon-only desktop shopping actions with accessible tooltips', async () => {
+    const [index, app, styles] = await Promise.all([
+      fs.readFile(new URL('../../public/index.html', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/css/styles.css', import.meta.url), 'utf8'),
+    ]);
+    const desktopActions = index.slice(
+      index.indexOf('<div class="storefront-actions desktop-storefront-actions">'),
+      index.indexOf(
+        '</div>\n          </div>',
+        index.indexOf('<div class="storefront-actions desktop-storefront-actions">'),
+      ),
+    );
+
+    expect(desktopActions).toContain('data-tooltip="Wishlist"');
+    expect(desktopActions).toContain('data-tooltip="Cart"');
+    expect(desktopActions).toContain('data-tooltip="Login"');
+    expect(desktopActions).not.toContain('nav-action-label">Wishlist');
+    expect(desktopActions).not.toContain('nav-action-label">Cart');
+    expect(desktopActions).not.toContain('nav-action-label">Login');
+    expect(app).not.toContain('data-tooltip="Login" title="Login">${accountIcon}<span');
+    expect(styles).toContain('.desktop-storefront-actions [data-tooltip]::after');
+    expect(styles).toContain('content: attr(data-tooltip);');
+  });
+
   it('resets account shopping state and guards against stale account responses', async () => {
     const app = await fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8');
 

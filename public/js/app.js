@@ -286,10 +286,10 @@ function updateNavigation() {
   const accountIcon = `<svg class="nav-svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z" /></svg>`;
   if (state.user) {
     const dashboard = dashboardFor();
-    accountActions.innerHTML = `<a class="nav-icon-button" href="${dashboard}" data-link aria-label="Open account dashboard">${accountIcon}<span class="nav-action-label">${escapeHtml(state.user.name)}</span></a><button class="nav-signout" type="button" data-action="logout">Sign out</button>`;
+    accountActions.innerHTML = `<a class="nav-icon-button" href="${dashboard}" data-link aria-label="Open account dashboard" data-tooltip="Account dashboard" title="Account dashboard">${accountIcon}<span class="nav-action-label">${escapeHtml(state.user.name)}</span></a><button class="nav-signout" type="button" data-action="logout">Sign out</button>`;
     mobileAccountAction.innerHTML = `<a class="mobile-nav-action" href="${dashboard}" data-link aria-label="Open account dashboard">${accountIcon}</a>`;
   } else {
-    accountActions.innerHTML = `<a class="nav-icon-button" href="/login" data-link aria-label="Login">${accountIcon}<span class="nav-action-label">Login</span></a>`;
+    accountActions.innerHTML = `<a class="nav-icon-button" href="/login" data-link aria-label="Login" data-tooltip="Login" title="Login">${accountIcon}</a>`;
     mobileAccountAction.innerHTML = `<a class="mobile-nav-action" href="/login" data-link aria-label="Login">${accountIcon}</a>`;
   }
 }

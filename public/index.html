@@ -83,13 +83,19 @@
               </li>
             </ul>
             <div class="storefront-actions desktop-storefront-actions">
-              <a class="nav-icon-button" href="/wishlist" data-link aria-label="Wishlist">
+              <a
+                class="nav-icon-button"
+                href="/wishlist"
+                data-link
+                aria-label="Wishlist"
+                data-tooltip="Wishlist"
+                title="Wishlist"
+              >
                 <svg class="nav-svg-icon" viewBox="0 0 24 24" aria-hidden="true">
                   <path
                     d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21.2l7.8-7.7 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"
                   />
                 </svg>
-                <span class="nav-action-label">Wishlist</span>
                 <span class="nav-count" data-wishlist-count hidden>0</span>
               </a>
               <button
@@ -98,21 +104,29 @@
                 data-action="open-cart-drawer"
                 aria-controls="cart-drawer"
                 aria-expanded="false"
+                aria-label="Cart"
+                data-tooltip="Cart"
+                title="Cart"
               >
                 <svg class="nav-svg-icon" viewBox="0 0 24 24" aria-hidden="true">
                   <path
                     d="M3 3h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L20.7 7H6.1M10 21a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm9 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z"
                   />
                 </svg>
-                <span class="nav-action-label">Cart</span>
                 <span class="nav-count" data-cart-count hidden>0</span>
               </button>
               <div class="account-actions" id="account-actions">
-                <a class="nav-icon-button" href="/login" data-link aria-label="Login">
+                <a
+                  class="nav-icon-button"
+                  href="/login"
+                  data-link
+                  aria-label="Login"
+                  data-tooltip="Login"
+                  title="Login"
+                >
                   <svg class="nav-svg-icon" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z" />
                   </svg>
-                  <span class="nav-action-label">Login</span>
                 </a>
               </div>
             </div>
