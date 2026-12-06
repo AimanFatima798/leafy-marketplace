@@ -356,7 +356,7 @@ describe('frontend output encoding', () => {
     );
   });
 
-  it('keeps the complete product image within a balanced mobile detail container', async () => {
+  it('uses the full mobile product gallery width without changing the image ratio', async () => {
     const [pages, styles, responsiveAudit] = await Promise.all([
       fs.readFile(new URL('../../public/js/pages/public.pages.js', import.meta.url), 'utf8'),
       fs.readFile(new URL('../../public/css/styles.css', import.meta.url), 'utf8'),
@@ -367,7 +367,7 @@ describe('frontend output encoding', () => {
     expect(styles).toMatch(/\.product-gallery > img\s*{[^}]*object-fit:\s*contain/s);
     expect(styles).toMatch(/\.product-gallery > img\s*{[^}]*object-position:\s*center/s);
     expect(styles).toMatch(
-      /@media \(max-width: 991\.98px\)[\s\S]*?\.product-gallery > \.product-main-image\s*{[^}]*height:\s*min\(82vw, 350px\);[^}]*max-height:\s*350px;[^}]*aspect-ratio:\s*auto;/,
+      /@media \(max-width: 991\.98px\)[\s\S]*?\.section\.product-detail\s*{[^}]*grid-template-columns:\s*1fr;[^}]*padding-top:\s*clamp\(0\.75rem, 2vw, 1\.5rem\);[^}]*}[\s\S]*?\.product-gallery > \.product-main-image\s*{[^}]*width:\s*100%;[^}]*height:\s*auto;[^}]*max-width:\s*100%;[^}]*max-height:\s*none;[^}]*aspect-ratio:\s*auto;/,
     );
     expect(styles).toMatch(
       /@media \(max-width: 767\.98px\)[\s\S]*?\.product-detail[\s\S]*?grid-template-columns:\s*1fr;/,
@@ -375,7 +375,9 @@ describe('frontend output encoding', () => {
     for (const width of [320, 360, 390, 414, 768]) {
       expect(responsiveAudit).toContain(`width: ${width}`);
     }
-    expect(responsiveAudit).toContain('productImageLayout?.withinMobileHeight === false');
+    expect(responsiveAudit).toContain('productImageLayout?.fillsGalleryWidth === false');
+    expect(responsiveAudit).toContain('productImageLayout?.preservesAspectRatio === false');
+    expect(responsiveAudit).toContain('productImageLayout?.compactTopSpacing === false');
     expect(responsiveAudit).toContain('productImageLayout?.copyBelowGallery === false');
   });
 

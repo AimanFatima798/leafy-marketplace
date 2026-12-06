@@ -1205,6 +1205,11 @@ fieldset small {
   gap: clamp(2rem, 6vw, 6rem);
 }
 
+.product-gallery {
+  width: 100%;
+  min-width: 0;
+}
+
 .product-gallery > img {
   display: block;
   width: 100%;
@@ -1216,9 +1221,16 @@ fieldset small {
 }
 
 @media (max-width: 991.98px) {
+  .section.product-detail {
+    grid-template-columns: 1fr;
+    padding-top: clamp(0.75rem, 2vw, 1.5rem);
+  }
+
   .product-gallery > .product-main-image {
-    height: min(82vw, 350px);
-    max-height: 350px;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+    max-height: none;
     aspect-ratio: auto;
   }
 }

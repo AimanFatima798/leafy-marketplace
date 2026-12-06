@@ -359,10 +359,19 @@ const layoutAuditExpression = `(() => {
     const galleryBounds = gallery.getBoundingClientRect();
     const copyBounds = copy.getBoundingClientRect();
     const imageStyles = getComputedStyle(image);
+    const headerBounds = document.querySelector('.site-header')?.getBoundingClientRect();
+    const naturalRatio = image.naturalWidth > 0 && image.naturalHeight > 0
+      ? image.naturalWidth / image.naturalHeight
+      : null;
+    const renderedRatio = imageBounds.height > 0 ? imageBounds.width / imageBounds.height : null;
     return {
       height: Math.round(imageBounds.height),
       usesContain: imageStyles.objectFit === 'contain',
-      withinMobileHeight: viewportWidth > 991 || imageBounds.height <= 351,
+      fillsGalleryWidth: Math.abs(imageBounds.width - galleryBounds.width) <= 1,
+      preservesAspectRatio: viewportWidth > 991 || naturalRatio === null || renderedRatio === null ||
+        Math.abs(naturalRatio - renderedRatio) <= 0.02,
+      compactTopSpacing: viewportWidth > 991 || !headerBounds ||
+        imageBounds.top - headerBounds.bottom <= 25,
       copyBelowGallery: viewportWidth >= 768 || copyBounds.top >= galleryBounds.bottom - 1,
     };
   })() : null;
@@ -591,7 +600,9 @@ async function auditRoute(client, baseUrl, route, viewport, screenshotDirectory,
     result.deliveryEstimateLayout?.contentFits === false ||
     result.deliveryEstimateLayout?.beforeProductActions === false ||
     result.productImageLayout?.usesContain === false ||
-    result.productImageLayout?.withinMobileHeight === false ||
+    result.productImageLayout?.fillsGalleryWidth === false ||
+    result.productImageLayout?.preservesAspectRatio === false ||
+    result.productImageLayout?.compactTopSpacing === false ||
     result.productImageLayout?.copyBelowGallery === false ||
     (result.shopLayout &&
       (result.shopLayout.columns !== result.shopLayout.expectedColumns ||
@@ -836,7 +847,9 @@ async function main() {
         result.deliveryEstimateLayout?.contentFits === false ||
         result.deliveryEstimateLayout?.beforeProductActions === false ||
         result.productImageLayout?.usesContain === false ||
-        result.productImageLayout?.withinMobileHeight === false ||
+        result.productImageLayout?.fillsGalleryWidth === false ||
+        result.productImageLayout?.preservesAspectRatio === false ||
+        result.productImageLayout?.compactTopSpacing === false ||
         result.productImageLayout?.copyBelowGallery === false ||
         (result.shopLayout &&
           (result.shopLayout.columns !== result.shopLayout.expectedColumns ||
