@@ -1206,11 +1206,21 @@ fieldset small {
 }
 
 .product-gallery > img {
+  display: block;
   width: 100%;
   aspect-ratio: 1;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
   background: var(--leafy-beige);
   border-radius: var(--leafy-radius);
+}
+
+@media (max-width: 991.98px) {
+  .product-gallery > .product-main-image {
+    height: min(82vw, 350px);
+    max-height: 350px;
+    aspect-ratio: auto;
+  }
 }
 
 .thumbnail-row {

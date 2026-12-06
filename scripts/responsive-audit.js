@@ -7,8 +7,10 @@ import path from 'node:path';
 
 const primaryViewports = [
   { name: 'mobile-320', width: 320, height: 568 },
+  { name: 'mobile-360', width: 360, height: 800 },
   { name: 'mobile-375', width: 375, height: 667 },
   { name: 'mobile-390', width: 390, height: 844 },
+  { name: 'mobile-414', width: 414, height: 896 },
   { name: 'mobile-425', width: 425, height: 812 },
   { name: 'tablet-768', width: 768, height: 1024 },
   { name: 'laptop-1024', width: 1024, height: 768 },
@@ -348,6 +350,22 @@ const layoutAuditExpression = `(() => {
       categories,
     };
   })() : null;
+  const productImageLayout = location.pathname.startsWith('/plants/') ? (() => {
+    const image = document.querySelector('.product-main-image');
+    const gallery = document.querySelector('.product-gallery');
+    const copy = document.querySelector('.product-copy');
+    if (!image || !gallery || !copy) return null;
+    const imageBounds = image.getBoundingClientRect();
+    const galleryBounds = gallery.getBoundingClientRect();
+    const copyBounds = copy.getBoundingClientRect();
+    const imageStyles = getComputedStyle(image);
+    return {
+      height: Math.round(imageBounds.height),
+      usesContain: imageStyles.objectFit === 'contain',
+      withinMobileHeight: viewportWidth > 991 || imageBounds.height <= 351,
+      copyBelowGallery: viewportWidth >= 768 || copyBounds.top >= galleryBounds.bottom - 1,
+    };
+  })() : null;
   const bodyOverflow = getComputedStyle(document.body).overflowX;
   const rootOverflow = getComputedStyle(document.documentElement).overflowX;
   return {
@@ -363,6 +381,7 @@ const layoutAuditExpression = `(() => {
     checkoutLayout,
     deliveryEstimateLayout,
     shopLayout,
+    productImageLayout,
     dashboardMenuVisible: menuToggle ? getComputedStyle(menuToggle).display !== 'none' : null,
     errorMessage: document.querySelector('.alert-danger')?.textContent.trim() || null,
   };
@@ -571,6 +590,9 @@ async function auditRoute(client, baseUrl, route, viewport, screenshotDirectory,
     result.deliveryEstimateLayout?.withinViewport === false ||
     result.deliveryEstimateLayout?.contentFits === false ||
     result.deliveryEstimateLayout?.beforeProductActions === false ||
+    result.productImageLayout?.usesContain === false ||
+    result.productImageLayout?.withinMobileHeight === false ||
+    result.productImageLayout?.copyBelowGallery === false ||
     (result.shopLayout &&
       (result.shopLayout.columns !== result.shopLayout.expectedColumns ||
         !result.shopLayout.panelInitiallyClosed ||
@@ -813,6 +835,9 @@ async function main() {
         result.deliveryEstimateLayout?.withinViewport === false ||
         result.deliveryEstimateLayout?.contentFits === false ||
         result.deliveryEstimateLayout?.beforeProductActions === false ||
+        result.productImageLayout?.usesContain === false ||
+        result.productImageLayout?.withinMobileHeight === false ||
+        result.productImageLayout?.copyBelowGallery === false ||
         (result.shopLayout &&
           (result.shopLayout.columns !== result.shopLayout.expectedColumns ||
             !result.shopLayout.panelInitiallyClosed ||

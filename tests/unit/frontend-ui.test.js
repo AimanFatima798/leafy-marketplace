@@ -345,6 +345,29 @@ describe('frontend output encoding', () => {
     );
   });
 
+  it('keeps the complete product image within a balanced mobile detail container', async () => {
+    const [pages, styles, responsiveAudit] = await Promise.all([
+      fs.readFile(new URL('../../public/js/pages/public.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/css/styles.css', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../scripts/responsive-audit.js', import.meta.url), 'utf8'),
+    ]);
+
+    expect(pages).toContain('class="product-main-image"');
+    expect(styles).toMatch(/\.product-gallery > img\s*{[^}]*object-fit:\s*contain/s);
+    expect(styles).toMatch(/\.product-gallery > img\s*{[^}]*object-position:\s*center/s);
+    expect(styles).toMatch(
+      /@media \(max-width: 991\.98px\)[\s\S]*?\.product-gallery > \.product-main-image\s*{[^}]*height:\s*min\(82vw, 350px\);[^}]*max-height:\s*350px;[^}]*aspect-ratio:\s*auto;/,
+    );
+    expect(styles).toMatch(
+      /@media \(max-width: 767\.98px\)[\s\S]*?\.product-detail[\s\S]*?grid-template-columns:\s*1fr;/,
+    );
+    for (const width of [320, 360, 390, 414, 768]) {
+      expect(responsiveAudit).toContain(`width: ${width}`);
+    }
+    expect(responsiveAudit).toContain('productImageLayout?.withinMobileHeight === false');
+    expect(responsiveAudit).toContain('productImageLayout?.copyBelowGallery === false');
+  });
+
   it('renders the homepage shell before public catalogue requests complete', async () => {
     const [homePages, app] = await Promise.all([
       fs.readFile(new URL('../../public/js/pages/public.pages.js', import.meta.url), 'utf8'),

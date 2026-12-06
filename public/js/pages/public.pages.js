@@ -180,7 +180,7 @@ export async function plantPage(slug) {
     return {
       title: plant.name,
       html: `<section class="container section product-detail">
-        <div class="product-gallery"><img src="${safeImageUrl(images[0].image_url)}" alt="${escapeHtml(images[0].alt_text)}" width="800" height="800">${images.length > 1 ? `<div class="thumbnail-row">${images.map((image) => `<img src="${safeImageUrl(image.image_url)}" alt="${escapeHtml(image.alt_text)}" loading="lazy">`).join('')}</div>` : ''}</div>
+        <div class="product-gallery"><img class="product-main-image" src="${safeImageUrl(images[0].image_url)}" alt="${escapeHtml(images[0].alt_text)}" width="800" height="800">${images.length > 1 ? `<div class="thumbnail-row">${images.map((image) => `<img src="${safeImageUrl(image.image_url)}" alt="${escapeHtml(image.alt_text)}" loading="lazy">`).join('')}</div>` : ''}</div>
         <div class="product-copy"><p class="eyebrow">${escapeHtml(plant.category_name)} · ${escapeHtml(plant.nursery_name)}</p><h1>${escapeHtml(plant.name)}</h1><p class="product-price">${formatMoney(plant.price, plant.currency)}</p><p class="lead">${escapeHtml(plant.description)}</p>
           <div class="attribute-grid"><div><small>Space</small><strong>${escapeHtml(plant.plant_type)}</strong></div><div><small>Light</small><strong>${escapeHtml(plant.light_level.replaceAll('_', ' '))}</strong></div><div><small>Availability</small><strong>${stockQuantity ? `${plant.stock_quantity} in stock` : 'Out of stock'}</strong></div><div><small>Service area</small><strong>${escapeHtml(plant.service_area)}</strong></div></div>
           ${deliveryEstimateMarkup(plant.delivery_estimate)}
