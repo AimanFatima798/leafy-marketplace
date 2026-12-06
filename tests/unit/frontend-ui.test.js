@@ -47,6 +47,17 @@ describe('frontend output encoding', () => {
     expect(styles).toMatch(/\.mobile-nav-action\s*{[^}]*width:\s*2\.75rem[^}]*height:\s*2\.75rem/s);
   });
 
+  it('resets account shopping state and guards against stale account responses', async () => {
+    const app = await fs.readFile(new URL('../../public/js/app.js', import.meta.url), 'utf8');
+
+    expect(app).toContain('function resetShoppingUi(user)');
+    expect(app).toContain('state.shoppingRevision += 1');
+    expect(app).toContain("expectedUserId !== String(state.user?.id ?? 'guest')");
+    expect(app).toContain('clearGuestShopping();');
+    expect(app).toContain('const guestSnapshot = {');
+    expect(app).not.toMatch(/loadIdentity[\s\S]{0,500}mergeGuestShopping/);
+  });
+
   it('escapes HTML metacharacters from database content', () => {
     expect(escapeHtml('<img src=x onerror=alert(1)>')).toBe('&lt;img src=x onerror=alert(1)&gt;');
   });

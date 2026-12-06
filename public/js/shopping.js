@@ -110,7 +110,8 @@ export function removeGuestWishlistItem(plantIdValue) {
   );
 }
 
-export function clearGuestWishlist() {
+export function clearGuestShopping() {
+  window.localStorage.removeItem(CART_KEY);
   window.localStorage.removeItem(WISHLIST_KEY);
   document.dispatchEvent(new window.CustomEvent('leafy:shopping-change'));
 }
@@ -120,10 +121,6 @@ export function guestShoppingCounts() {
     cart: guestCart().reduce((total, item) => total + item.quantity, 0),
     wishlist: guestWishlist().length,
   };
-}
-
-export function hasGuestShopping() {
-  return guestCart().length > 0 || guestWishlist().length > 0;
 }
 
 export function createGuestCheckoutAccess() {

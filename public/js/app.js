@@ -30,12 +30,11 @@ import {
   addGuestCartItem,
   addGuestWishlistItem,
   clearGuestCart,
-  clearGuestWishlist,
+  clearGuestShopping,
   createGuestCheckoutAccess,
   guestCart,
   guestShoppingCounts,
   guestWishlist,
-  hasGuestShopping,
   removeGuestCartItem,
   removeGuestWishlistItem,
   setGuestCartQuantity,
@@ -78,8 +77,10 @@ const state = {
   identityLoaded: false,
   wishlistPlantIds: new Set(guestWishlist()),
   pendingWishlistPlantIds: new Set(),
+  shoppingRevision: 0,
 };
 const PENDING_GUEST_CHECKOUT_KEY = 'leafy.pendingGuestCheckout.v1';
+const AUTH_SYNC_KEY = 'leafy.authSync.v1';
 const loginLockTimers = new WeakMap();
 
 function pendingGuestCheckoutAccess(items) {
@@ -297,14 +298,38 @@ function usesAccountShopping() {
   return state.user?.role === 'customer';
 }
 
-async function mergeGuestShopping() {
-  if (!usesAccountShopping() || !hasGuestShopping()) return;
+function resetShoppingUi(user) {
+  state.shoppingRevision += 1;
+  state.user = user;
+  state.pendingWishlistPlantIds.clear();
+  state.wishlistPlantIds = new Set(user?.role === 'customer' ? [] : guestWishlist());
+  setCartDrawer(false);
+  if (cartDrawerContent) cartDrawerContent.innerHTML = '';
+  setCount('[data-cart-count]', 0);
+  syncWishlistButtons();
+  updateNavigation();
+  return state.shoppingRevision;
+}
+
+function announceAuthenticationChange() {
+  try {
+    window.localStorage.setItem(
+      AUTH_SYNC_KEY,
+      JSON.stringify({ id: window.crypto.randomUUID(), changedAt: Date.now() }),
+    );
+  } catch {
+    // The current tab is already synchronized when storage is unavailable.
+  }
+}
+
+async function mergeGuestShopping(snapshot) {
+  if (!usesAccountShopping() || (!snapshot.cartItems.length && !snapshot.wishlistPlantIds.length))
+    return;
   await api('/shopping/merge', {
     method: 'POST',
-    body: { cartItems: guestCart(), wishlistPlantIds: guestWishlist() },
+    body: snapshot,
   });
-  clearGuestCart();
-  clearGuestWishlist();
+  clearGuestShopping();
 }
 
 function setCount(selector, count) {
@@ -342,21 +367,29 @@ function replaceWishlistState(plantIds) {
   syncWishlistButtons();
 }
 
-async function updateShoppingBadges() {
+async function updateShoppingBadges(revision = state.shoppingRevision) {
+  const expectedUserId = String(state.user?.id ?? 'guest');
   try {
     if (usesAccountShopping()) {
       const [cartResponse, wishlistResponse] = await Promise.all([api('/cart'), api('/wishlist')]);
+      if (
+        revision !== state.shoppingRevision ||
+        expectedUserId !== String(state.user?.id ?? 'guest')
+      )
+        return;
       setCount(
         '[data-cart-count]',
         cartResponse.data.items.reduce((total, item) => total + item.quantity, 0),
       );
       replaceWishlistState(wishlistResponse.data.map((item) => item.plant_id));
     } else {
+      if (revision !== state.shoppingRevision || expectedUserId !== 'guest') return;
       const counts = guestShoppingCounts();
       setCount('[data-cart-count]', counts.cart);
       replaceWishlistState(guestWishlist());
     }
   } catch {
+    if (revision !== state.shoppingRevision) return;
     setCount('[data-cart-count]', 0);
     syncWishlistButtons();
   }
@@ -365,10 +398,16 @@ async function updateShoppingBadges() {
 async function refreshCartDrawer() {
   if (!cartDrawerContent) return;
   if (!state.identityLoaded) await identityPromise;
+  const revision = state.shoppingRevision;
+  const expectedUserId = String(state.user?.id ?? 'guest');
   cartDrawerContent.innerHTML = loadingView('Checking your cart…');
   try {
-    cartDrawerContent.innerHTML = cartDrawerMarkup(await loadShoppingCart(state.user), state.user);
+    const cart = await loadShoppingCart(state.user);
+    if (revision !== state.shoppingRevision || expectedUserId !== String(state.user?.id ?? 'guest'))
+      return;
+    cartDrawerContent.innerHTML = cartDrawerMarkup(cart, state.user);
   } catch (error) {
+    if (revision !== state.shoppingRevision) return;
     cartDrawerContent.innerHTML = errorView(error);
   }
 }
@@ -388,22 +427,15 @@ function setCartDrawer(open) {
 }
 
 async function loadIdentity() {
+  let user = null;
   try {
-    state.user = (await api('/auth/me')).data.user;
+    user = (await api('/auth/me')).data.user;
   } catch (error) {
     if (error.status !== 401) throw error;
-    state.user = null;
   } finally {
     state.identityLoaded = true;
-    updateNavigation();
-    if (usesAccountShopping()) {
-      try {
-        await mergeGuestShopping();
-      } catch {
-        // Keep local shopping data for the next safe merge attempt.
-      }
-    }
-    await updateShoppingBadges();
+    const revision = resetShoppingUi(user);
+    await updateShoppingBadges(revision);
   }
 }
 
@@ -453,8 +485,7 @@ async function render() {
     void syncPushSettings();
   } catch (error) {
     if (error.status === 401) {
-      state.user = null;
-      updateNavigation();
+      resetShoppingUi(null);
       return navigate(`/login?next=${encodeURIComponent(url.pathname)}`, true);
     }
     main.innerHTML = `<section class="container section">${errorView(error)}</section>`;
@@ -592,14 +623,25 @@ async function handleForm(event) {
   try {
     switch (form.dataset.form) {
       case 'login': {
+        const shouldMergeGuestShopping = !state.user;
+        const guestSnapshot = {
+          cartItems: shouldMergeGuestShopping ? guestCart() : [],
+          wishlistPlantIds: shouldMergeGuestShopping ? guestWishlist() : [],
+        };
         const { data } = await api('/auth/login', {
           method: 'POST',
           body: { email: values.email, password: values.password },
         });
-        state.user = data.user;
-        updateNavigation();
-        if (usesAccountShopping()) await mergeGuestShopping();
-        await updateShoppingBadges();
+        const revision = resetShoppingUi(data.user);
+        if (usesAccountShopping() && shouldMergeGuestShopping) {
+          try {
+            await mergeGuestShopping(guestSnapshot);
+          } catch {
+            toast('Signed in. Your guest items could not be merged, so they remain saved locally.');
+          }
+        }
+        await updateShoppingBadges(revision);
+        announceAuthenticationChange();
         toast('Welcome back to Leafy.');
         const next = values.next?.startsWith('/') ? values.next : dashboardFor();
         return navigate(next, true);
@@ -906,10 +948,12 @@ async function handleAction(event) {
     }
     if (action === 'logout') {
       await api('/auth/logout', { method: 'POST' });
-      state.user = null;
       clearCsrf();
-      updateNavigation();
-      await updateShoppingBadges();
+      const revision = resetShoppingUi(null);
+      clearGuestShopping();
+      window.sessionStorage.removeItem(PENDING_GUEST_CHECKOUT_KEY);
+      await updateShoppingBadges(revision);
+      announceAuthenticationChange();
       toast('You have been signed out.');
       return navigate('/', true);
     }
@@ -1235,6 +1279,20 @@ document.addEventListener('leafy:content-updated', () => {
 
 window.addEventListener('popstate', render);
 window.addEventListener('resize', () => setDashboardMenu(false));
+window.addEventListener('storage', (event) => {
+  if (event.key === AUTH_SYNC_KEY) {
+    void loadIdentity()
+      .then(() => render())
+      .catch((error) => {
+        main.innerHTML = `<section class="container section">${errorView(error)}</section>`;
+      });
+    return;
+  }
+  if (event.key?.startsWith('leafy.guest') && !usesAccountShopping()) {
+    state.wishlistPlantIds = new Set(guestWishlist());
+    void updateShoppingBadges();
+  }
+});
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     setDashboardMenu(false, { restoreFocus: true });
