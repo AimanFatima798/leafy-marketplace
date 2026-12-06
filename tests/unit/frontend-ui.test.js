@@ -9,6 +9,25 @@ import {
 } from '../../public/js/ui.js';
 
 describe('frontend output encoding', () => {
+  it('reuses the installed PWA leaf icon for every website brand mark', async () => {
+    const [index, ui, authPages, styles, manifest] = await Promise.all([
+      fs.readFile(new URL('../../public/index.html', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/ui.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/js/pages/auth.pages.js', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/css/styles.css', import.meta.url), 'utf8'),
+      fs.readFile(new URL('../../public/manifest.webmanifest', import.meta.url), 'utf8'),
+    ]);
+    const combinedMarkup = `${index}\n${ui}\n${authPages}`;
+
+    expect(combinedMarkup.match(/class="brand-mark" aria-hidden="true"><\/span>/g)).toHaveLength(5);
+    expect(combinedMarkup).not.toMatch(/class="brand-mark"[^>]*>\s*L\s*<\/span>/);
+    expect(styles).toMatch(
+      /\.brand-mark\s*{[^}]*background:\s*url\('\/images\/leafy-icon\.svg'\) center \/ contain no-repeat;[^}]*border-radius:\s*22%;/s,
+    );
+    expect(styles).not.toMatch(/\.brand-mark\s*{[^}]*transform:/s);
+    expect(JSON.parse(manifest).icons[0].src).toBe('/images/leafy-icon.svg');
+  });
+
   it('links the primary navigation to the existing help and contact page', async () => {
     const index = await fs.readFile(new URL('../../public/index.html', import.meta.url), 'utf8');
 

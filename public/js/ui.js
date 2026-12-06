@@ -130,7 +130,7 @@ export function dashboardLayout({ title, eyebrow, navigation, active, content })
     <div class="dashboard-sidebar-backdrop" data-action="close-dashboard-menu" aria-hidden="true"></div>
     <aside class="dashboard-sidebar" id="dashboard-sidebar" aria-label="${escapeHtml(eyebrow)} navigation">
       <div class="dashboard-sidebar-header">
-        <a class="brand dashboard-brand" href="/" data-link><span class="brand-mark" aria-hidden="true">L</span><span>Leafy</span></a>
+        <a class="brand dashboard-brand" href="/" data-link><span class="brand-mark" aria-hidden="true"></span><span>Leafy</span></a>
         <button class="dashboard-sidebar-close" type="button" data-action="close-dashboard-menu" aria-label="Close dashboard menu"><span aria-hidden="true">&times;</span></button>
       </div>
       <p class="sidebar-eyebrow">${escapeHtml(eyebrow)}</p>
@@ -146,7 +146,7 @@ export function dashboardLayout({ title, eyebrow, navigation, active, content })
     </aside>
     <section class="dashboard-main">
       <div class="dashboard-mobile-bar">
-        <a class="brand" href="/" data-link aria-label="Leafy home"><span class="brand-mark" aria-hidden="true">L</span><span>Leafy</span></a>
+        <a class="brand" href="/" data-link aria-label="Leafy home"><span class="brand-mark" aria-hidden="true"></span><span>Leafy</span></a>
         <button class="dashboard-menu-toggle" type="button" data-action="toggle-dashboard-menu" aria-controls="dashboard-sidebar" aria-expanded="false"><span class="dashboard-menu-icon" aria-hidden="true"></span><span>Menu</span></button>
       </div>
       <div class="dashboard-heading"><p class="eyebrow">${escapeHtml(eyebrow)}</p><h1>${escapeHtml(title)}</h1></div>${content}

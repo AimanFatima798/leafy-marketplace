@@ -274,16 +274,12 @@ a:hover {
 }
 
 .brand-mark {
-  display: inline-grid;
+  display: inline-block;
   width: 2.25rem;
   height: 2.25rem;
-  place-items: center;
-  color: var(--leafy-white);
-  font-family: Georgia, serif;
-  font-style: italic;
-  background: var(--leafy-green-dark);
-  border-radius: 60% 40% 60% 40%;
-  transform: rotate(-8deg);
+  flex: 0 0 2.25rem;
+  background: url('/images/leafy-icon.svg') center / contain no-repeat;
+  border-radius: 22%;
 }
 
 .nav-link {
@@ -2593,6 +2589,7 @@ dd,
   .brand-mark {
     width: 2rem;
     height: 2rem;
+    flex-basis: 2rem;
   }
 
   .mobile-header-actions {

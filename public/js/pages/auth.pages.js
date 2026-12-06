@@ -1,7 +1,7 @@
 import { escapeHtml } from '../ui.js';
 
 function authShell(title, intro, form) {
-  return `<section class="auth-page"><div class="auth-visual"><div><p class="eyebrow">Leafy marketplace</p><h2>Find plants that fit your life.</h2><p>Shop trusted nurseries, follow every order and keep an optional garden of your own.</p></div></div><div class="auth-panel"><a class="brand mb-4" href="/" data-link><span class="brand-mark" aria-hidden="true">L</span><span>Leafy</span></a><p class="eyebrow">Welcome</p><h1>${title}</h1><p>${intro}</p>${form}</div></section>`;
+  return `<section class="auth-page"><div class="auth-visual"><div><p class="eyebrow">Leafy marketplace</p><h2>Find plants that fit your life.</h2><p>Shop trusted nurseries, follow every order and keep an optional garden of your own.</p></div></div><div class="auth-panel"><a class="brand mb-4" href="/" data-link><span class="brand-mark" aria-hidden="true"></span><span>Leafy</span></a><p class="eyebrow">Welcome</p><h1>${title}</h1><p>${intro}</p>${form}</div></section>`;
 }
 
 export function loginPage(url) {
